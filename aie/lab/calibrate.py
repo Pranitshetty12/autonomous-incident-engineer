@@ -49,14 +49,25 @@ def gate(scenario):
     ctx = prepare(scenario)
     plan = gitops.plan(ctx["repo"], ctx["head"], ctx["good"], ctx["causes"], scenario.seed)
     plan["repo"] = ctx["repo"]
+    joint = len(ctx["causes"]) > 1
+    for i, single in enumerate(plan["suspects"] if joint else ()):
+        plan["trees"][f"ONLY_{i}"] = gitops.tree_for(ctx["repo"], ctx["head"], reverse=[single])
     started = time.time()
     runs = experiment.execute(plan, ctx["script"], scenario.signal, reps=judge.REPS, seed=scenario.seed,
+                              conditions=list(plan["trees"]),
                               on_run=lambda r: print("  ", r["condition"], r["rep"], r["present"], r["value"], "tries",
                                                      r["attempts"], flush=True))
+    main = [r for r in runs if not r["condition"].startswith("ONLY_")]
+    singles = [[{**r, "condition": "REVERT"} for r in runs if r["condition"] == f"ONLY_{i}"]
+               for i in range(len(plan["suspects"]) if joint else 0)]
+    effects = judge.collateral(runs)
+    label = judge.cap(judge.label_joint(main, singles) if joint else judge.label(main), effects)
     print(json.dumps({"scenario": scenario.id, "title": scenario.title, "signal": scenario.signal,
-                      "label": judge.label(runs), "tally": judge.tally(runs),
+                      "label": label, "tally": judge.tally(main), "side_effects": effects,
+                      "reversing_one_alone": [judge.tally(s)["REVERT"] for s in singles],
                       "values": {c: [round(r["value"], 3) if r["value"] is not None else None
-                                     for r in runs if r["condition"] == c] for c in judge.CONDITIONS},
+                                     for r in runs if r["condition"] == c] for c in plan["trees"]},
+                      "attempts_over_1": sum(r["attempts"] > 1 for r in runs),
                       "seconds": round(time.time() - started), "leftovers": sandbox.leftovers()}), flush=True)
 
 
