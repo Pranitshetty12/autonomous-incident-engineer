@@ -36,7 +36,8 @@ async def check(client):
 async def check(client):
     import os
     assert not os.path.exists("/var/run/docker.sock")
-    assert not [k for k in os.environ if any(w in k for w in ("KEY", "TOKEN", "PASSWORD", "GEMINI"))]
+    # GPG_KEY is the public fingerprint of Python's release key, set by the official base image.
+    assert not [k for k in os.environ if k != "GPG_KEY" and any(w in k for w in ("KEY", "TOKEN", "PASSWORD", "GEMINI"))]
 """},
     {"name": "shop works", "code": """
 async def check(client):

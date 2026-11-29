@@ -19,6 +19,8 @@ COPY --from=docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4
 COPY --from=docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY aie /app/aie
 COPY shopgen /app/shopgen
+COPY evals /app/evals
+COPY pyproject.toml /app/
 CMD ["python", "-m", "aie.lab.worker"]
 
 # mcp and coordinator: no lab code and no scenario answers.
