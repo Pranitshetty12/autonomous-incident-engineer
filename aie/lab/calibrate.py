@@ -40,7 +40,7 @@ def check(scenario):
           "good", judge.value(scenario.signal, good), "head", judge.value(scenario.signal, head),
           "| good breaches", [(b["metric"], b["route"]) for b in judge.breaches(good)],
           "| head breaches", [(b["metric"], b["route"], round(judge.value(b, head), 3)) for b in judge.breaches(head)],
-          "|", line["good"][0], line["head"][0], {k: v["p95_ms"] for k, v in good["routes"].items()}, flush=True)
+          "|", line["good"][0], line["head"][0], {k: v["p95_ms"] for k, v in good["routes"].items()}, "lag", good["lag_p99_ms"], head["lag_p99_ms"], flush=True)
 
 
 def gate(scenario):
@@ -48,7 +48,9 @@ def gate(scenario):
     plan = gitops.plan(ctx["repo"], ctx["head"], ctx["good"], ctx["causes"], scenario.seed)
     plan["repo"] = ctx["repo"]
     started = time.time()
-    runs = experiment.execute(plan, ctx["script"], scenario.signal, reps=judge.REPS, seed=scenario.seed)
+    runs = experiment.execute(plan, ctx["script"], scenario.signal, reps=judge.REPS, seed=scenario.seed,
+                              on_run=lambda r: print("  ", r["condition"], r["rep"], r["present"], r["value"], "tries",
+                                                     r["attempts"], flush=True))
     print(json.dumps({"scenario": scenario.id, "title": scenario.title, "signal": scenario.signal,
                       "label": judge.label(runs), "tally": judge.tally(runs),
                       "values": {c: [round(r["value"], 3) if r["value"] is not None else None

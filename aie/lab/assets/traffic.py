@@ -131,6 +131,44 @@ async def wait_healthy(client, seconds=40):
     return None
 
 
+class HostNoise:
+    """Is the machine too busy to measure? Looks only at this process, never at the shop.
+
+    A task asks to wake every 20 ms. Waking late means the probe was starved of CPU, so latencies from
+    this run say nothing about the shop. Fixed before any experiment and equal for every condition.
+    """
+    LIMIT_MS = 40.0
+
+    def __init__(self):
+        self.lags, self.task = [], asyncio.create_task(self.watch())
+
+    async def watch(self):
+        while True:
+            due = time.perf_counter() + 0.02
+            await asyncio.sleep(0.02)
+            self.lags.append(1000 * (time.perf_counter() - due))
+
+    def stop(self):
+        self.task.cancel()
+        lags = sorted(self.lags) or [0.0]
+        return round(lags[int(0.99 * (len(lags) - 1))], 1)
+
+
+def steady(rounds=40):
+    """Wait, up to about 20 s, until a fixed piece of work runs at an even speed."""
+    for _ in range(rounds):
+        times = []
+        for _ in range(7):
+            started = time.perf_counter()
+            sum(i * i for i in range(150_000))
+            times.append(time.perf_counter() - started)
+        times.sort()
+        if times[-2] < 1.6 * times[0]:
+            return True
+        time.sleep(0.4)
+    return False
+
+
 async def replay(script):
     async with httpx.AsyncClient(timeout=6, limits=httpx.Limits(max_connections=300)) as client:
         missing = await wait_healthy(client)
@@ -141,8 +179,11 @@ async def replay(script):
         # Stock is read before traffic. If it cannot be read, drift is reported as not measured.
         before = {p: await stock(client, p) for p in HOT}
         probe = Probe(client)
+        quiet = steady()
+        noise = HostNoise()
         start = time.perf_counter()
         await asyncio.gather(*(probe.session(s, start) for s in script["sessions"]))
+        lag = noise.stop()
         await asyncio.sleep(0.5)
         drift = None
         after = {p: await stock(client, p) for p in before}
@@ -159,7 +200,9 @@ async def replay(script):
         routes[name] = {"n": len(samples), "errors": sum(s >= 500 for _, s in samples),
                         "p95_ms": round(times[int(0.95 * (len(times) - 1))], 1),
                         "p50_ms": round(times[len(times) // 2], 1)}
-    return {"healthy": True, "routes": routes, "stock_drift": drift, "double_charged": double,
+    if not quiet or lag > HostNoise.LIMIT_MS:
+        return {"healthy": False, "reason": "host too busy to measure", "lag_p99_ms": lag, "routes": routes}
+    return {"healthy": True, "lag_p99_ms": lag, "routes": routes, "stock_drift": drift, "double_charged": double,
             "wrong_total": probe.wrong / probe.totals if probe.totals else None,
             "orders": probe.totals, "examples": probe.examples,
             "seconds": round(time.perf_counter() - start, 1)}

@@ -99,7 +99,17 @@ def run(tree: str, script: str, **options) -> dict:
         except subprocess.TimeoutExpired:
             return {"healthy": False, "reason": "time limit"}
         finally:
-            docker(*base, "down", "-v", "--remove-orphans", "--timeout", "0")
+            remove(project)
+
+
+def remove(project: str):
+    """Faster than `compose down`: kill and remove in one call, then drop the network."""
+    ids = docker("ps", "-aq", "--filter", f"label=com.docker.compose.project={project}").stdout.split()
+    if ids:
+        docker("rm", "-f", "-v", *ids)
+    nets = docker("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={project}").stdout.split()
+    if nets:
+        docker("network", "rm", *nets)
 
 
 def sweep() -> int:

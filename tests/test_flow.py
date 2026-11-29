@@ -154,7 +154,8 @@ def test_injected_text_cannot_widen_permissions(conn, monkeypatch):
 
 
 def test_attacker_never_sees_the_fix_and_a_catch_forces_a_new_round(conn, monkeypatch):
-    lab, inv, llm = Lab(conn, caught=1).install(monkeypatch), start(conn), script(PLAN)
+    Lab(conn, caught=1).install(monkeypatch)
+    inv, llm = start(conn), script(PLAN)
     go(conn, inv, llm)
     order = ["attacker" if "break a fix" in c["system"] else "fixer" if "smallest safe" in c["system"] else "x"
              for c in llm.calls]

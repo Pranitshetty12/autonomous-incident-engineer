@@ -9,7 +9,7 @@ from aie import judge
 from aie.lab import gitops, sandbox
 
 TREES = Path(os.environ.get("TREES_ROOT", "/trees"))
-PARALLEL = int(os.environ.get("LAB_PARALLEL", "2"))
+PARALLEL = int(os.environ.get("LAB_PARALLEL", "1"))
 
 
 def install_assets():
@@ -43,7 +43,7 @@ def execute(plan: dict, script: str, signal: dict, *, reps: int, seed: int, cond
         condition, rep = item
         if stop():
             return None
-        for attempt in (1, 2):  # an invalid run says nothing, so it is repeated once
+        for attempt in (1, 2, 3):  # an invalid run says nothing, so it is repeated
             result = run(plan["trees"][condition], script)
             seen = judge.present(signal, result)
             if seen is not None:
