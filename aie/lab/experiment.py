@@ -1,4 +1,5 @@
 """Execute an experiment: every condition, repeated, in a random but recorded order."""
+import json
 import os
 import random
 import shutil
@@ -13,11 +14,19 @@ PARALLEL = int(os.environ.get("LAB_PARALLEL", "1"))
 
 
 def install_assets():
-    target = TREES / "_lab"
+    target = TREES / "_code"
     target.mkdir(parents=True, exist_ok=True)
     for file in (Path(__file__).parent / "assets").iterdir():
         if file.is_file():
             shutil.copyfile(file, target / file.name)
+
+
+def put_input(name: str, data) -> str:
+    """Store one input in its own directory, so a sandbox sees only what it needs."""
+    target = TREES / "_in" / name
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "data.json").write_text(json.dumps(data))
+    return name
 
 
 def order(conditions, reps: int, seed: int) -> list[tuple[str, int]]:

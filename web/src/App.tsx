@@ -3,7 +3,7 @@ import { Case, Incident, Listed, get, post, show, signalName, signalValue } from
 import CaseView from './CaseView'
 
 const MODES = [['full', 'Full system'], ['agent', 'One agent, no lab'], ['agent_lab', 'One agent with the lab']]
-const STATUS: Record<string, string> = { available: 'Not captured', capturing: 'Capturing…', open: 'Ready' }
+const STATUS: Record<string, string> = { available: 'Not captured', capturing: 'Capturing…', open: 'Ready', failed: 'Capture failed, try again' }
 
 function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]): [T | null, string, () => void] {
   const [data, setData] = useState<T | null>(null)

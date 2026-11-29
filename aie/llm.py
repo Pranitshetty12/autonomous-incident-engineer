@@ -45,14 +45,14 @@ class Gemini:
     def __init__(self, key=None, model=None, rpm=None, client=None, sleep=time.sleep):
         self.key = key or os.environ["GEMINI_API_KEY"]
         self.model = model or os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        if self.model not in PRICES:
+            raise ValueError(f"no price known for {self.model}, so the dollar limit cannot be enforced")
         self.gap = 60 / float(rpm or os.environ.get("LLM_RPM", "8"))
         self.client = client or httpx.Client(timeout=120)
         self.sleep, self.last = sleep, 0.0
 
     def cost(self, tokens_in, tokens_out) -> float:
-        price = PRICES.get(self.model)
-        if price is None:
-            raise ValueError(f"no price known for {self.model}, so the dollar limit cannot be enforced")
+        price = PRICES[self.model]
         return (tokens_in * price[0] + tokens_out * price[1]) / 1e6
 
     def generate(self, system: str, contents: list, tools: list) -> dict:
@@ -75,7 +75,9 @@ class Gemini:
                 tokens_out = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
                 candidate = (data.get("candidates") or [{}])[0]
                 # The model turn is stored and echoed unchanged: thought signatures must survive.
-                content = candidate.get("content") or {"role": "model", "parts": [{"text": ""}]}
+                content = candidate.get("content") or {}
+                if not content.get("parts"):
+                    content = {"role": "model", "parts": [{"text": "(no answer)"}]}
                 return {"content": content, "tokens_in": tokens_in, "tokens_out": tokens_out,
                         "cost": self.cost(tokens_in, tokens_out)}
             if r.status_code == 429:
@@ -86,7 +88,8 @@ class Gemini:
             elif r.status_code >= 500:
                 self.sleep(5 * (attempt + 1))
             else:
-                raise RuntimeError(f"model call failed with {r.status_code}: {r.text[:300]}")
+                # A bad key or refused request needs a person. Pausing keeps it from looking like a wrong answer.
+                raise QuotaExhausted(f"model call refused with {r.status_code}: {r.text[:200]}")
         raise QuotaExhausted("model stayed unavailable after retries")
 
 

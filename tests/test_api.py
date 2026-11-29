@@ -30,7 +30,7 @@ def client(monkeypatch):
 
 
 def decide(client, approve=True, name="Pat", token=TOKEN):
-    headers = {"x-approval-token": token} if token is not None else {}
+    headers = {"x-requested-with": "dashboard"} | ({"x-approval-token": token} if token is not None else {})
     return client.post(f"/api/fixes/{client.fix}/decision", json={"approve": approve, "name": name}, headers=headers)
 
 
@@ -67,3 +67,16 @@ def test_lab_refuses_a_branch_that_was_not_approved(client, monkeypatch):
     monkeypatch.setattr(worker, "incident_row", lambda *a: {"repo": "/none", "head": "h"})
     with db.connect() as c, pytest.raises(RuntimeError, match="not approved"):
         worker.branch(c, {"request": {"incident": "inc-0000", "fix_id": client.fix}})
+
+
+def test_other_websites_cannot_start_work(client):
+    assert client.post("/api/incidents/inc-0000/capture").status_code == 403
+    assert client.post("/api/investigations", json={"incident": "inc-0000"}).status_code == 403 and jobs() == []
+
+
+def test_capture_is_refused_for_unknown_or_used_incidents(client, monkeypatch):
+    from aie import api
+    monkeypatch.setattr(api, "CATALOG", ["inc-0000"])
+    h = {"x-requested-with": "dashboard"}
+    assert client.post("/api/incidents/inc-ffff/capture", headers=h).status_code == 404
+    assert client.post("/api/incidents/inc-0000/capture", headers=h).status_code == 409 and jobs() == []

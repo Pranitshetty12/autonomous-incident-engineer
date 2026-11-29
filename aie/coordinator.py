@@ -26,12 +26,24 @@ class Coordinator:
         self.conn, self.inv, self.poll, self.job_timeout = conn, inv, poll, job_timeout
         self.incident = conn.execute("SELECT * FROM incidents WHERE id = %s", (inv["incident_id"],)).fetchone()
         self.known = [c["sha"] for c in self.incident["commits"] or []]
-        row = conn.execute("SELECT tokens_in + tokens_out AS tokens, cost_usd, llm_calls FROM investigations "
+        row = conn.execute("SELECT tokens_in + tokens_out AS tokens, cost_usd, llm_calls, active_seconds FROM investigations "
                            "WHERE id = %s", (inv["id"],)).fetchone()
         budget = budget or Budget(dollars=float(os.environ.get("INVESTIGATION_USD", "0.25")))
         budget.spent = {"dollars": float(row["cost_usd"]), "tokens": row["tokens"], "calls": row["llm_calls"]}
         self.session = agents.Session(conn, inv, llm, budget, tools_factory)
         self.flags = MODES[inv["mode"]]
+        self.partial = {"label": judge.UNKNOWN, "causes": [], "experiments": 0, "fix": None}
+        self.session.tick = self.tick
+        budget.deadline -= row["active_seconds"]
+        self.since = time.monotonic()
+
+    def tick(self, every=0.0):
+        """Store working time, so limits and reports do not count pauses and downtime."""
+        now = time.monotonic()
+        if now - self.since >= every:
+            self.conn.execute("UPDATE investigations SET active_seconds = active_seconds + %s WHERE id = %s",
+                              (now - self.since, self.inv["id"]))
+            self.since = now
 
     # ---- durable building blocks ----
     def step(self, key, fn):
@@ -41,7 +53,7 @@ class Coordinator:
             return row["output"]
         self.conn.execute("INSERT INTO steps (investigation_id, key) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                           (self.inv["id"], key))
-        output = agents.clean(fn())
+        output = db.clean(fn())
         self.conn.execute("UPDATE steps SET output = %s, finished_at = now() WHERE investigation_id = %s AND key = %s",
                           (Jsonb(output), self.inv["id"], key))
         db.audit(self.conn, "coordinator", f"step:{key}", incident=self.incident["id"], investigation=self.inv["id"])
@@ -60,6 +72,7 @@ class Coordinator:
             if row["status"] == "failed":
                 raise LabFailed(row["error"])
             time.sleep(self.poll)
+            self.tick(every=20)
         raise LabFailed("time limit for a lab job")
 
     # ---- shared facts ----
@@ -94,9 +107,15 @@ class Coordinator:
     def seed(self, key) -> int:
         return (self.inv["id"] * 1009 + sum(key.encode())) % 100_000
 
+    @staticmethod
+    def real_kind(kind, suspects) -> str:
+        """Two commits can only be proven by the joint rule, whatever was asked for."""
+        return "prove_joint" if kind == "prove" and len(suspects) == 2 else kind
+
     def experiment(self, kind, suspects) -> dict:
         """One job per distinct (kind, suspects), however often it is asked for."""
         suspects = sorted(set(suspects), key=self.known.index)
+        kind = self.real_kind(kind, suspects)
         key = f"{kind}:{'+'.join(s[:10] for s in suspects)}"
         setup = {"screen": (["BROKEN", "REVERT"], 2), "prove": (list(judge.CONDITIONS), judge.REPS),
                  "prove_joint": (list(judge.CONDITIONS), judge.REPS)}[kind]
@@ -113,8 +132,8 @@ class Coordinator:
 
     def investigate(self) -> list[dict]:
         def check(out):
-            if not 1 <= len(out["hypotheses"]) <= 4:
-                return "give 1 to 4 hypotheses"
+            if len(out["hypotheses"]) > 4:
+                return "give at most 4 hypotheses"
             for h in out["hypotheses"]:
                 bad = self.suspects_problem(h["suspects"])
                 if bad or not h["evidence"]:
@@ -153,7 +172,7 @@ class Coordinator:
                 return "prove_joint needs exactly two commits"
             if out["action"] != "prove_joint" and len(out["hypothesis_ids"]) != 1:
                 return "choose one hypothesis"
-            if (out["action"], tuple(suspects)) in tested:
+            if (self.real_kind(out["action"], suspects), tuple(suspects)) in tested:
                 return "that experiment was already run"
             return None
 
@@ -217,12 +236,17 @@ class Coordinator:
             max_turns=6))["checks"]
 
     def verify(self, key, fix) -> dict:
-        return self.job(key, "verify", edits=fix.get("edits") or [], revert=self.resolve(fix.get("revert") or []) or [])
+        try:
+            return self.job(key, "verify", edits=fix.get("edits") or [],
+                            revert=self.resolve(fix.get("revert") or []) or [])
+        except LabFailed as exc:
+            return {"ok": False, "rejected": str(exc)[:300]}
 
     def fix(self, label, causes, why) -> dict | None:
         # Written before the first fix exists, so the Attacker cannot have seen one.
         checks = self.checks() if self.flags["attacker"] else []
         feedback, best = "", None
+        caught_total, attacked, unfair = 0, False, 0
 
         def check(out):
             if bool(out.get("edits")) == bool(out.get("revert")):
@@ -238,15 +262,22 @@ class Coordinator:
             result = self.verify(f"verify:{number}", fix)
             attack = None
             if result["ok"] and checks:
-                attack = self.job(f"attack:{number}", "attack", tree=result["tree"], checks=checks)["checks"]
+                try:
+                    attack = self.job(f"attack:{number}", "attack", tree=result["tree"], checks=checks)["checks"]
+                except LabFailed as exc:  # no attack result means the fix is not ready
+                    result = {**result, "ok": False, "rejected": f"attacker checks could not run: {exc}"}
             caught = [a for a in attack or [] if a["verdict"] == "caught"]
+            caught_total += len(caught)
+            attacked = attacked or any(a["verdict"] != "discarded" for a in attack or [])
+            unfair = unfair or sum(a["verdict"] == "discarded" for a in attack or [])
             self.conn.execute(
                 "INSERT INTO fixes (investigation_id, round, kind, summary, diff, request, verify, attacks, pr_title, "
                 "pr_body) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
                 (self.inv["id"], number, "revert" if fix.get("revert") else "edit", fix["summary"], result.get("diff"),
                  Jsonb(fix), Jsonb(result), Jsonb(attack), fix["pr_title"], fix["pr_body"]))
             best = {"round": number, "ok": result["ok"], "tree": result.get("tree"), "caught": len(caught),
-                    "attacks": attack, "verify": {k: result.get(k) for k in ("absent", "runs", "new_breaches",
+                    "caught_total": caught_total, "attacked": attacked, "unfair_checks": unfair,
+                    "checks": len(checks), "attacks": attack, "verify": {k: result.get(k) for k in ("absent", "runs", "new_breaches",
                                                                              "rejected")}}
             if result["ok"] and not caught:
                 break
@@ -272,28 +303,36 @@ class Coordinator:
     # ---- flows ----
     def full(self) -> dict:
         found = self.investigate()
+        if not found:
+            return {"label": judge.UNKNOWN, "causes": [], "experiments": 0, "fix": None, "top_hypothesis": []}
         if self.flags["lab"]:
             done = self.test(found)
             label, causes = self.verdict(done)
         else:
             done, label, causes = [], judge.SUPPORTED, found[0]["suspects"]
         why = next((h["mechanism"] for h in found if set(h["suspects"]) & set(causes)), "")
+        # A later failure must not erase what the lab already showed.
+        self.partial = {"label": label, "causes": causes, "experiments": len(done), "fix": None,
+                        "top_hypothesis": found[0]["suspects"]}
         fix = self.fix(label, causes, why) if causes else None
         return {"label": label, "causes": causes, "experiments": len(done), "fix": fix,
                 "top_hypothesis": found[0]["suspects"]}
 
-    def single(self) -> dict:
-        done = []
+    def experiments_run(self) -> int:
+        """Counted in the database, so a restart does not give new experiments."""
+        return self.conn.execute("SELECT count(*) AS n FROM jobs WHERE investigation_id = %s AND kind = 'matrix'",
+                                 (self.inv["id"],)).fetchone()["n"]
 
+    def single(self) -> dict:
         def request(args):
             kind, refs = args.get("kind"), args.get("suspects") or []
-            bad = self.suspects_problem(refs) if isinstance(refs, list) else "suspects must be a list"
+            listed = isinstance(refs, list) and all(isinstance(r, str) for r in refs)
+            bad = self.suspects_problem(refs) if listed else "suspects must be a list of commit ids"
             if bad or kind not in ("screen", "prove", "prove_joint") or (kind == "prove_joint") != (len(refs) == 2):
                 return f"refused: {bad or 'screen and prove take one commit, prove_joint takes two'}"
-            if len(done) >= MAX_EXPERIMENTS:
+            if self.experiments_run() >= MAX_EXPERIMENTS:
                 return "refused: no experiments left"
-            done.append(self.experiment(kind, self.resolve(refs)))
-            return json.dumps(done[-1])
+            return json.dumps(self.experiment(kind, self.resolve(refs)))
 
         extra = {"request_experiment": {"run": request, "spec": {
             "name": "request_experiment", "description":
@@ -314,7 +353,7 @@ class Coordinator:
             return None
 
         out = self.step("single", lambda: self.session.run("single", "baseline", self.brief(), check=check,
-                                                           extra_tools=extra, max_turns=20))
+                                                           extra_tools=extra, max_turns=30))
         causes = self.resolve(out["causes"]) or []
         label = out["label"]
         if self.flags["lab"]:
@@ -327,7 +366,8 @@ class Coordinator:
         if out.get("edits") or out.get("revert"):
             result = self.verify("verify:1", out)
             fix = {"ok": result["ok"], "tree": result.get("tree"), "ready": result["ok"], "caught": 0}
-        return {"label": label, "claimed": out["label"], "causes": causes, "experiments": len(done), "fix": fix}
+        return {"label": label, "claimed": out["label"], "causes": causes, "experiments": self.experiments_run(),
+                "fix": fix}
 
     def run(self) -> dict:
         return self.single() if self.inv["mode"].startswith("agent") else self.full()
@@ -335,11 +375,15 @@ class Coordinator:
 
 def process(conn, inv, llm, tools_factory, **options) -> str:
     """Run or resume one investigation. Returns its new status."""
+    stored = conn.execute("SELECT model FROM investigations WHERE id = %s", (inv["id"],)).fetchone()["model"]
+    if stored not in (None, llm.model):
+        raise ValueError(f"investigation {inv['id']} belongs to {stored}; models are never mixed in one case")
     conn.execute("UPDATE investigations SET status = 'running', model = %s, started_at = coalesce(started_at, now()) "
                  "WHERE id = %s", (llm.model, inv["id"]))
-    outcome, note = None, None
+    outcome, note, work = None, None, None
     try:
-        outcome, status = Coordinator(conn, inv, llm, tools_factory, **options).run(), "done"
+        work = Coordinator(conn, inv, llm, tools_factory, **options)
+        outcome, status = work.run(), "done"
     except QuotaExhausted as exc:
         status, note = "paused", str(exc)
     except BudgetExceeded as exc:
@@ -348,7 +392,10 @@ def process(conn, inv, llm, tools_factory, **options) -> str:
         traceback.print_exc()
         status, note = "failed", str(exc)[:500]
     if status in ("stopped", "failed"):
-        outcome = {"label": judge.UNKNOWN, "causes": [], "experiments": 0, "fix": None, "ended": note}
+        partial = work.partial if work else {"label": judge.UNKNOWN, "causes": [], "experiments": 0, "fix": None}
+        outcome = {**partial, "ended": note}
+    if work:
+        work.tick()
     conn.execute("UPDATE investigations SET status = %s, note = %s, outcome = %s, finished_at = now() WHERE id = %s",
                  (status, note, Jsonb(outcome), inv["id"]))
     db.audit(conn, "coordinator", f"investigation:{status}", incident=inv["incident_id"], investigation=inv["id"],
@@ -369,6 +416,9 @@ def main():
         while True:
             inv = conn.execute(
                 "SELECT i.* FROM investigations i JOIN incidents n ON n.id = i.incident_id WHERE n.status = 'open' AND "
+                # Scripted tests are never continued by a real model, and captures finish before cases start.
+                "i.model IS DISTINCT FROM 'fake' AND NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'capture' AND "
+                "status IN ('queued', 'running')) AND "
                 "(i.status IN ('queued', 'running') OR (i.status = 'paused' AND i.finished_at < now() - "
                 "interval '15 minutes')) ORDER BY i.status = 'running' DESC, i.id LIMIT 1").fetchone()
             if not inv:
@@ -379,7 +429,11 @@ def main():
                              (inv["id"],))
                 time.sleep(5)
                 continue
-            process(conn, inv, Gemini(), tools_factory)
+            try:
+                process(conn, inv, Gemini(), tools_factory)
+            except ValueError as exc:  # a setting a person must change, such as the model
+                conn.execute("UPDATE investigations SET note = %s WHERE id = %s", (str(exc)[:300], inv["id"]))
+                time.sleep(30)
 
 
 if __name__ == "__main__":

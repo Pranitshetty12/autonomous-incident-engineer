@@ -38,9 +38,9 @@ def estimate(modes=("agent", "agent_lab", "full")):
 def queue(split, modes):
     if split not in SPLITS or any(m not in MODES for m in modes):
         raise SystemExit("unknown split or mode")
-    with db.connect() as c:
+    with db.connect() as c, c.transaction():  # all or nothing, so a set can never be half queued
         for s in [s for s in SCENARIOS if s.split == split]:
-            old = c.execute("SELECT mode FROM investigations WHERE incident_id = %s AND model IS DISTINCT FROM 'fake'",
+            old = c.execute("SELECT mode FROM investigations WHERE incident_id = %s AND batch = 'eval'",
                             (s.id,)).fetchall()
             if split == "heldout" and {r["mode"] for r in old} & set(modes):
                 raise SystemExit("the held-out set was already run in this mode; it runs once")
@@ -50,7 +50,7 @@ def queue(split, modes):
                 c.execute("INSERT INTO jobs (kind, request) VALUES ('capture', %s)", (Jsonb({"incident": s.id}),))
             for mode in modes:
                 if mode not in {r["mode"] for r in old}:
-                    c.execute("INSERT INTO investigations (incident_id, mode) VALUES (%s, %s)", (s.id, mode))
+                    c.execute("INSERT INTO investigations (incident_id, mode, batch) VALUES (%s, %s, 'eval')", (s.id, mode))
     print(f"queued {split}: {', '.join(modes)}")
 
 
@@ -58,17 +58,17 @@ def export():
     RAW.mkdir(parents=True, exist_ok=True)
     with db.connect() as c:
         rows = c.execute(
-            "SELECT DISTINCT ON (incident_id, mode) * FROM investigations WHERE status IN ('done', 'stopped', 'failed') "
-            "AND model IS DISTINCT FROM 'fake' AND model IS NOT NULL ORDER BY incident_id, mode, id").fetchall()
+            "SELECT * FROM investigations WHERE status IN ('done', 'stopped', 'failed') AND batch = 'eval' "
+            "AND model IS DISTINCT FROM 'fake' AND model IS NOT NULL ORDER BY id").fetchall()
     out = {split: [] for split in SPLITS}
     for r in rows:
         s = BY_ID[r["incident_id"]]
         truth = build(s, Path("/tmp/truth") / s.id)["causes"]
         out[s.split].append({
             "incident": s.id, "split": s.split, "mode": r["mode"], "model": r["model"], "status": r["status"],
-            "note": r["note"], "truth": truth, "outcome": r["outcome"], "tokens_in": r["tokens_in"],
+            "batch": r["batch"], "note": r["note"], "truth": truth, "outcome": r["outcome"], "tokens_in": r["tokens_in"],
             "tokens_out": r["tokens_out"], "cost_usd": float(r["cost_usd"]), "llm_calls": r["llm_calls"],
-            "seconds": (r["finished_at"] - r["started_at"]).total_seconds(),
+            "seconds": r["active_seconds"],  # working time, without pauses for quota
             "finished_at": r["finished_at"].isoformat()})
     for split, items in out.items():
         if items:

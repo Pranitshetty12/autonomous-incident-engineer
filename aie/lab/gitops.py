@@ -118,6 +118,9 @@ def fix_tree(repo, head: str, edits: list[dict], revert: list[str], known: list[
             for edit in edits:
                 path = edit["file"]
                 target = (work / path).resolve()
+                # 001 is the base of the shared database template, which is built outside the sandbox.
+                if path == "migrations/001_tables.sql":
+                    raise GitError("applied base tables may not be edited; add a new migration")
                 if not path.startswith(EDITABLE) or not target.is_relative_to(work.resolve()) or ".git" in path:
                     raise GitError(f"a fix may not touch {path}")
                 if not edit.get("old"):
@@ -133,6 +136,9 @@ def fix_tree(repo, head: str, edits: list[dict], revert: list[str], known: list[
                     raise GitError(f"text to replace was found {text.count(edit['old'])} times in {path}")
                 target.write_bytes(text.replace(edit["old"], edit["new"]).encode())
             git(work, "add", "-A")
+            for line in git(work, "diff", "--cached", "--raw", head).splitlines():
+                if line.split()[1] not in ("100644", "000000"):
+                    raise GitError("a fix may only contain ordinary files")
             diff = git(work, "diff", "--cached", head)
             changed = sum(line[:1] in "+-" and not line.startswith(("+++", "---")) for line in diff.splitlines())
             if not diff:
@@ -148,6 +154,11 @@ def make_branch(repo, head: str, tree: str, name: str, message: str) -> str:
     """Create a local branch holding the approved fix. Nothing is pushed or deployed."""
     if not re.fullmatch(r"fix/[a-z0-9-]+", name):
         raise GitError("bad branch name")
+    try:
+        if git(repo, "rev-parse", f"refs/heads/{name}^{{tree}}").strip() == tree:
+            return git(repo, "rev-parse", f"refs/heads/{name}").strip()  # made just before a crash
+    except GitError:
+        pass
     sha = git(repo, "commit-tree", tree, "-p", head, "-m", message).strip()
     git(repo, "branch", name, sha)
     return sha

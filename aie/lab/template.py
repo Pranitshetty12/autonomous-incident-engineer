@@ -1,5 +1,6 @@
 """Seeded database template, built once and copied into every sandbox, so all runs share one seed."""
 import hashlib
+import shutil
 import time
 import uuid
 from pathlib import Path
@@ -21,14 +22,17 @@ def ensure(tree: str, trees_root: Path) -> str:
     if (trees_root / name / "READY").exists():
         return name
     work = trees_root / name
-    work.mkdir(exist_ok=True)
+    # Anything without READY is left over from an interrupted build.
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
     (work / "init.sql").write_bytes(tables + b"\n" + (ASSETS / "seed.sql").read_bytes() + b"\nVACUUM ANALYZE;\n")
     work.chmod(0o777)
     box = f"aiesbx-tpl-{uuid.uuid4().hex[:8]}"
     try:
         sandbox.docker("run", "-d", "--name", box, "--network", "none", "--user", "999:999", "--label",
                        sandbox.LABEL, "-e", "POSTGRES_USER=shop", "-e", "POSTGRES_PASSWORD=shop",
-                       "-e", "PGDATA=/out/data", "-v", f"{sandbox.TREES_VOLUME}:/trees:ro",
+                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "800m", "--cpus", "2",
+                       "--pids-limit", "128", "-e", "PGDATA=/out/data",
                        "--mount", f"type=volume,src={sandbox.TREES_VOLUME},dst=/out,volume-subpath={name}",
                        sandbox.PG_IMAGE)
         for _ in range(120):

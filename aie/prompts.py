@@ -6,7 +6,7 @@ PROMPTS = {
     "investigator": UNTRUSTED + (
         "You investigate an incident in a small shop of five services. A deploy of several commits went out; traffic "
         "was measured before and after it. Choose your own queries. Compare 'before' and 'after'. Read the deploy's "
-        "commits and the code they touch. Then call submit with at most 4 hypotheses, best first. Each one names the "
+        "commits and the code they touch. Then call submit with at most 4 hypotheses, best first (none if nothing in the deploy fits). Each one names the "
         "full 40-character ids of the suspect commits (normally one; two only if you believe both are needed), the "
         "mechanism, and a prediction that an experiment could show to be false. Link evidence: the SQL, file or commit "
         "that you actually looked at. Do not submit a commit you have not read."),

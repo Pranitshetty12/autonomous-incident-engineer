@@ -43,8 +43,20 @@ jobs:
           docker build -q -f docker/Dockerfile --target test -t aie-test:1 .
       - name: Real sandbox tests
         run: |
+          docker pull -q "$(grep -oE 'pgvector/pgvector@sha256:[0-9a-f]+' docker-compose.yml)"
           docker volume create aie_trees
           docker volume create aie_repos
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v aie_trees:/trees -v aie_repos:/repos \
             -v "$PWD/tests:/app/tests:ro" -e AIE_DOCKER_TESTS=1 aie-lab:1 \
             sh -c "pip install -q pytest==9.2.0 && python -m pytest -q -p no:cacheprovider tests/test_sandbox.py"
+      - name: Whole stack, capture and hostile tool calls
+        run: |
+          docker compose up -d
+          sleep 15
+          curl -fsS -X POST -H 'x-requested-with: dashboard' http://127.0.0.1:8300/api/incidents/inc-81de/capture
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8300/api/incidents | grep -q '"id":"inc-81de","status":"open"' && break
+            sleep 5
+          done
+          docker compose logs lab --tail 30
+          docker compose exec -T coordinator python - < tests/live_mcp_probe.py

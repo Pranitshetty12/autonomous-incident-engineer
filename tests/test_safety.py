@@ -20,7 +20,9 @@ def test_every_sandbox_container_is_locked_down(name):
     assert s["cap_drop"] == ["ALL"] and s["read_only"] and "no-new-privileges:true" in s["security_opt"]
     assert s["user"].split(":")[0] not in ("0", "root")
     assert s["mem_limit"] == s["memswap_limit"] and s["cpus"] and s["pids_limit"]
-    assert s["networks"] == ["inside"] and "ports" not in s and "privileged" not in s
+    assert s["networks"] == (["edge"] if name == "traffic" else ["inside"] if name.startswith("db") else
+                             ["inside", "edge"])
+    assert "ports" not in s and "privileged" not in s
     for volume in s.get("volumes", []):
         assert volume["read_only"] and volume["source"] == "trees"
     assert "docker.sock" not in json.dumps(s)
@@ -91,7 +93,7 @@ def fix(repo, edits=(), revert=()):
 
 
 @pytest.mark.parametrize("path", ["../x.py", "shop/../../x", ".git/config", "/etc/passwd", "CONTRACT.md",
-                                  "runbooks/latency.md", "shop/.git/hooks/x"])
+                                  "runbooks/latency.md", "shop/.git/hooks/x", "migrations/001_tables.sql"])
 def test_fix_cannot_leave_the_allowed_files(repo, path):
     with pytest.raises(gitops.GitError):
         fix(repo, [{"file": path, "old": "", "new": "x"}])

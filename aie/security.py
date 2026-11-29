@@ -13,7 +13,7 @@ import time
 # What each role may call. Anything missing here is refused by the server.
 PERMISSIONS = {
     "investigator": {"telemetry_schema", "run_sql", "search_code", "read_file", "git_log", "git_show"},
-    "baseline": {"telemetry_schema", "run_sql", "search_code", "read_file", "git_log", "git_show"},
+    "baseline": {"telemetry_schema", "run_sql", "search_code", "read_file", "git_log", "git_show", "read_contract"},
     "experimenter": {"git_log"},
     "fixer": {"read_file", "search_code", "git_show", "git_log"},
     "attacker": {"read_contract"},

@@ -77,12 +77,14 @@ def test_presence(result, expected):
 
 def test_unmeasured_value_is_not_absence():
     signal = {"metric": "stock_drift", "route": None, "threshold": 0}
+    assert judge.present(signal, {"healthy": True, "stock_drift": 0, "orders": 0}) is None
+    assert judge.present(signal, {"healthy": True, "stock_drift": 0, "orders": 5}) is False
     assert judge.present(signal, {"healthy": True, "stock_drift": None}) is None
 
 
 @pytest.mark.parametrize("good,fix,verdict", [
     ("pass", "fail", "caught"), ("pass", "pass", "survived"), ("fail", "fail", "discarded"),
-    ("fail", "pass", "discarded"), ("broken", "fail", "discarded"), ("pass", "broken", "discarded")])
+    ("fail", "pass", "discarded"), ("broken", "fail", "discarded"), ("pass", "broken", "caught")])
 def test_attack_verdicts(good, fix, verdict):
     assert judge.attack_verdict(good, fix) == verdict
 
@@ -92,3 +94,23 @@ def test_one_noisy_run_is_not_a_breach():
     fine = {"healthy": True, "routes": {"checkout": {"n": 10, "errors": 0, "p95_ms": 1}}}
     assert judge.repeated_breaches([bad, fine, fine]) == []
     assert judge.repeated_breaches([bad, bad, fine])[0]["runs"] == 2
+
+
+def test_a_catch_that_does_not_repeat_is_discarded():
+    assert judge.settle_attacks([("pass", "fail")] * 3) == "caught"
+    assert judge.settle_attacks([("pass", "fail"), ("pass", "pass"), ("pass", "fail")]) == "discarded"
+    assert judge.settle_attacks([("pass", "pass")]) == "survived"
+
+
+def result(errors=0, p95=1):
+    return {"healthy": True, "routes": {"checkout": {"n": 100, "errors": errors, "p95_ms": p95}}}
+
+
+def test_a_revert_that_breaks_something_else_cannot_prove():
+    slow, dead = result(p95=9000), result(errors=100)
+    data = [{"condition": "BROKEN", "result": slow}] * 5 + [{"condition": "REVERT", "result": dead}] * 5
+    found = judge.collateral(data)
+    assert [f["metric"] for f in found] == ["error_rate"]
+    assert judge.cap(judge.PROVEN, found) == judge.SUPPORTED and judge.cap(judge.PROVEN, []) == judge.PROVEN
+    assert judge.collateral([{"condition": "BROKEN", "result": dead}] * 5 +
+                            [{"condition": "REVERT", "result": result()}] * 5) == []

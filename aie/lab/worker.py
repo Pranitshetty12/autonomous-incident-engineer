@@ -19,11 +19,6 @@ REPOS = Path(os.environ.get("REPOS_ROOT", "/repos"))
 NETWORK = os.environ.get("TELEMETRY_NETWORK", "aie_telemetry")
 
 
-def lab_file(name, data):
-    (experiment.TREES / "_lab" / name).write_text(json.dumps(data))
-    return name
-
-
 def incident_row(conn, incident):
     row = conn.execute("SELECT * FROM incidents WHERE id = %s", (incident,)).fetchone()
     if not row or not row["head"]:
@@ -41,7 +36,7 @@ def capture(conn, job):
     from shopgen.scenarios import BY_ID
     scenario = BY_ID[job["request"]["incident"]]
     info = build(scenario, REPOS / scenario.id)
-    script = lab_file(f"{scenario.id}.json", traffic.record(scenario.seed, scenario.coupon))
+    script = experiment.put_input(scenario.id, traffic.record(scenario.seed, scenario.coupon))
     ch = telemetry.client()
     telemetry.prepare(ch, scenario.id)
     measured = {}
@@ -81,7 +76,7 @@ def matrix(conn, job):
     plan = job["plan"]
     if not plan:
         plan = gitops.plan(inc["repo"], inc["head"], inc["good"], req["suspects"], req["seed"])
-        for i, single in enumerate(plan["suspects"] if req.get("singles") else ()):
+        for i, single in enumerate(plan["suspects"] if len(plan["suspects"]) > 1 else ()):
             plan["trees"][f"ONLY_{i}"] = gitops.tree_for(inc["repo"], inc["head"], reverse=[single])
         conn.execute("UPDATE jobs SET plan = %s WHERE id = %s", (Jsonb(plan), job["id"]))
     conditions = req["conditions"] + [c for c in plan["trees"] if c.startswith("ONLY_")]
@@ -89,13 +84,15 @@ def matrix(conn, job):
                               seed=req["seed"], conditions=conditions, done=stored_runs(conn, job),
                               on_run=lambda run: save_run(job, inc, run))
     out = {"tally": judge.tally(runs), "control": plan["control"], "suspects": plan["suspects"]}
-    if req.get("singles"):
+    side_effects = judge.collateral(runs)
+    if len(plan["suspects"]) > 1:
         singles = [[{**r, "condition": "REVERT"} for r in runs if r["condition"] == f"ONLY_{i}"]
                    for i in range(len(plan["suspects"]))]
         out["label"] = judge.label_joint([r for r in runs if not r["condition"].startswith("ONLY_")], singles)
         out["singles"] = [judge.tally(s)["REVERT"] for s in singles]
     else:
         out["label"] = judge.label(runs, req["reps"])
+    out["side_effects"], out["label"] = side_effects, judge.cap(out["label"], side_effects)
     return out
 
 
@@ -105,7 +102,7 @@ def verify(conn, job):
     known = [c["sha"] for c in gitops.recent(inc["repo"], inc["good"], inc["head"])]
     try:
         tree, diff = gitops.fix_tree(inc["repo"], inc["head"], req["edits"], req["revert"], known)
-    except gitops.GitError as exc:
+    except (gitops.GitError, OSError, ValueError) as exc:
         return {"ok": False, "rejected": str(exc)}
     runs = experiment.execute({"trees": {"FIXED": tree}, "repo": inc["repo"]}, inc["script"], inc["signal"],
                               reps=judge.REPS, seed=1, conditions=["FIXED"], done=stored_runs(conn, job),
@@ -119,19 +116,32 @@ def verify(conn, job):
 def attack(conn, job):
     """Run attacker checks on the fix and on last-good. A finding fails on the fix and passes on last-good."""
     req, inc = job["request"], incident_row(conn, job["request"]["incident"])
-    name = lab_file(f"checks-{hashlib.sha256(json.dumps(req['checks']).encode()).hexdigest()[:16]}.json", req["checks"])
+    name = experiment.put_input(f"checks-{hashlib.sha256(json.dumps(req['checks']).encode()).hexdigest()[:16]}",
+                                req["checks"])
     good = put_tree(inc["repo"], gitops.tree_for(inc["repo"], inc["good"]))
     put_tree(inc["repo"], req["tree"])
-    results = {}
-    for where, tree in (("good", good), ("fix", req["tree"])):
-        out = sandbox.run(tree, inc["script"], check=name)
-        results[where] = {c["name"]: c for c in out.get("checks", [])}
+    rounds = []
+    for _ in range(3):  # a catch is only believed if it repeats
+        rounds.append({"good": run_checks(good, inc["script"], name), "fix": run_checks(req["tree"], inc["script"], name)})
+        if all(judge.attack_verdict(rounds[0]["good"][c["name"]]["outcome"], rounds[0]["fix"][c["name"]]["outcome"])
+               != "caught" for c in req["checks"]):
+            break
     rows = []
     for check in req["checks"]:
-        g, f = (results[w].get(check["name"], {"outcome": "broken", "detail": "not run"}) for w in ("good", "fix"))
-        rows.append({"name": check["name"], "verdict": judge.attack_verdict(g["outcome"], f["outcome"]),
-                     "good": g, "fix": f})
+        n = check["name"]
+        verdict = judge.settle_attacks([(r["good"][n]["outcome"], r["fix"][n]["outcome"]) for r in rounds])
+        rows.append({"name": n, "verdict": verdict, "good": rounds[-1]["good"][n], "fix": rounds[-1]["fix"][n],
+                     "rounds": len(rounds)})
     return {"checks": rows}
+
+
+def run_checks(tree, script, name) -> dict:
+    """Never treats a sandbox that did not work as a passed or discarded check."""
+    for _ in range(3):
+        out = sandbox.run(tree, script, check=name)
+        if out.get("healthy"):
+            return {c["name"]: c for c in out["checks"]}
+    raise RuntimeError(f"checks could not run: {out.get('reason')}")
 
 
 def branch(conn, job):
@@ -149,7 +159,7 @@ KINDS = {"capture": capture, "matrix": matrix, "verify": verify, "attack": attac
 
 def take(conn):
     return conn.execute(
-        "UPDATE jobs SET status = 'running', started_at = coalesce(started_at, now()), attempts = attempts + 1 "
+        "UPDATE jobs SET status = 'running', started_at = coalesce(started_at, now()) "
         "WHERE id = (SELECT id FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) "
         "RETURNING *").fetchone()
 
@@ -166,14 +176,19 @@ def main():
                 time.sleep(1)
                 continue
             try:
-                if job["attempts"] > 3:
-                    raise RuntimeError("job failed three times")
                 out, status, error = KINDS[job["kind"]](conn, job), "done", None
+            except (gitops.GitError, ValueError) as exc:  # asking again gives the same answer
+                out, status, error = None, "failed", str(exc)[:1500]
             except Exception as exc:
                 traceback.print_exc()
-                out, status, error = None, "failed", str(exc)[:1500]
+                sandbox.sweep()
+                out, error = None, str(exc)[:1500]
+                status = "queued" if job["attempts"] + 1 < 3 else "failed"
+                conn.execute("UPDATE jobs SET attempts = attempts + 1 WHERE id = %s", (job["id"],))
+            if job["kind"] == "capture" and status == "failed":
+                conn.execute("UPDATE incidents SET status = 'failed' WHERE id = %s", (job["request"]["incident"],))
             conn.execute("UPDATE jobs SET status = %s, output = %s, error = %s, finished_at = now() WHERE id = %s",
-                         (status, Jsonb(out), error, job["id"]))
+                         (status, Jsonb(db.clean(out)), error, job["id"]))
             db.audit(conn, "lab", f"job:{job['kind']}", incident=job["request"].get("incident"),
                      investigation=job["investigation_id"], job=job["id"], status=status, error=error)
 

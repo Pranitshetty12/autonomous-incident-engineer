@@ -1,17 +1,16 @@
 """Agent loop: one model, separate context and tools per role. Every model turn and tool result is
 stored, so a restarted coordinator replays them instead of paying for them again."""
 import asyncio
-import json
 import os
-import re
+import time
 
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from aie import db, security
-from aie.db import Jsonb
-from aie.llm import BudgetExceeded
+from aie.db import Jsonb, clean
+from aie.llm import BudgetExceeded, QuotaExhausted
 from aie.prompts import PROMPTS, SUBMIT, problem, simple_schema
 
 CALLS_PER_TURN = 4
@@ -27,7 +26,17 @@ class Tools:
     def __init__(self, url, role, incident, investigation):
         self.url, self.token = url, security.issue(role, incident, investigation)
 
-    async def _with(self, action):
+    def _with(self, action):
+        """Run one exchange. If the tool server stays unreachable the case pauses; that is not a wrong answer."""
+        for attempt in range(4):
+            try:
+                return asyncio.run(self._once(action))
+            except Exception as exc:
+                last = exc
+                time.sleep(2 * attempt)
+        raise QuotaExhausted(f"tool server unavailable: {type(last).__name__}")
+
+    async def _once(self, action):
         async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {self.token}"}, timeout=60) as http:
             async with Client(streamable_http_client(self.url, http_client=http)) as client:
                 return await action(client)
@@ -36,21 +45,12 @@ class Tools:
         async def action(client):
             return (await client.list_tools()).tools
         return [{"name": t.name, "description": t.description, "parameters": simple_schema(t.input_schema)}
-                for t in asyncio.run(self._with(action))]
+                for t in self._with(action)]
 
     def call(self, name, args) -> str:
         async def action(client):
             return await client.call_tool(name, args)
-        try:
-            result = asyncio.run(self._with(action))
-            return "\n".join(getattr(c, "text", "") for c in result.content)[:7000]
-        except Exception as exc:
-            return f"error: {str(exc)[:300]}"
-
-
-def clean(value):
-    """Postgres json cannot hold NUL characters."""
-    return json.loads(re.sub(r"\u0000", "", json.dumps(value)))
+        return "\n".join(getattr(c, "text", "") for c in self._with(action).content)[:7000]
 
 
 class Session:
@@ -58,7 +58,7 @@ class Session:
 
     def __init__(self, conn, investigation: dict, llm, budget, tools_factory):
         self.conn, self.inv, self.llm, self.budget = conn, investigation, llm, budget
-        self.tools_factory = tools_factory
+        self.tools_factory, self.tick = tools_factory, lambda: None
 
     def events(self, step):
         rows = self.conn.execute("SELECT seq, payload FROM agent_events WHERE investigation_id = %s AND step = %s",
@@ -87,6 +87,7 @@ class Session:
                 "UPDATE investigations SET tokens_in = tokens_in + %s, tokens_out = tokens_out + %s, "
                 "cost_usd = cost_usd + %s, llm_calls = llm_calls + 1 WHERE id = %s",
                 (reply["tokens_in"], reply["tokens_out"], reply["cost"], self.inv["id"]))
+        self.tick()
         return reply["content"]
 
     def run(self, step: str, role: str, task: str, *, check=lambda out: None, extra_tools=None, max_turns=14) -> dict:

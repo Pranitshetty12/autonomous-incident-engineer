@@ -19,8 +19,7 @@ REPOS = Path("/repos")
 
 def prepare(scenario):
     info = build(scenario, REPOS / scenario.id)
-    script = f"{scenario.id}.json"
-    (experiment.TREES / "_lab" / script).write_text(json.dumps(traffic.record(scenario.seed, scenario.coupon)))
+    script = experiment.put_input(scenario.id, traffic.record(scenario.seed, scenario.coupon))
     return {**info, "repo": REPOS / scenario.id, "script": script}
 
 
@@ -30,7 +29,10 @@ def check(scenario):
     for name, sha in (("good", ctx["good"]), ("head", ctx["head"])):
         tree = gitops.materialise(ctx["repo"], gitops.tree_for(ctx["repo"], sha), experiment.TREES)
         started = time.time()
-        r = sandbox.run(tree, ctx["script"])
+        for _ in range(3):
+            r = sandbox.run(tree, ctx["script"])
+            if r.get("healthy"):
+                break
         if not r.get("healthy"):
             print(scenario.id, name, "UNHEALTHY", r, flush=True)
             return

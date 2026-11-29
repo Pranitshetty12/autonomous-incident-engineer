@@ -7,6 +7,7 @@ from evals import score
 
 def row(incident, mode="full", causes=("a",), truth=("a",), label="PROVEN", split="dev", model="gemini-x", **extra):
     return {"incident": incident, "split": split, "mode": mode, "model": model, "truth": list(truth),
+            "status": extra.get("status", "done"), "batch": extra.get("batch", "eval"),
             "outcome": {"label": label, "causes": list(causes), "fix": extra.get("fix")}, "tokens_in": 10,
             "tokens_out": 1, "cost_usd": 0.01, "seconds": 60}
 
@@ -20,6 +21,21 @@ def test_scripted_results_are_refused(tmp_path):
     write(tmp_path, [row("inc-1", model="fake")])
     with pytest.raises(ValueError):
         score.main(tmp_path)
+
+
+def test_rows_outside_the_evaluation_are_refused(tmp_path):
+    write(tmp_path, [row("inc-1", batch=None)])
+    with pytest.raises(ValueError):
+        score.main(tmp_path)
+
+
+def test_a_crash_is_never_correct():
+    crashed = row("x", causes=[], truth=[], label="UNKNOWN", split="nofault", status="failed")
+    assert not score.judge_row(crashed)["correct"] and score.judge_row(crashed)["unfinished"]
+
+
+def test_unknown_never_earns_the_root_cause():
+    assert not score.judge_row(row("x", label="UNKNOWN"))["correct"]
 
 
 def test_duplicates_are_refused(tmp_path):

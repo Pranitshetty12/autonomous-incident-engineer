@@ -34,8 +34,8 @@ def load(root=ROOT) -> list[dict]:
     for file in sorted((root / "raw").glob("*.jsonl")):
         for line in file.read_text().splitlines():
             row = json.loads(line)
-            if row["model"] in (None, "fake"):
-                raise ValueError("scripted-model rows must never be scored")
+            if row["model"] in (None, "fake") or row.get("batch") != "eval":
+                raise ValueError("only evaluation rows from a real model may be scored")
             key = (row["incident"], row["mode"])
             if key in rows:
                 raise ValueError(f"duplicate result for {key}")
@@ -45,12 +45,15 @@ def load(root=ROOT) -> list[dict]:
 
 def judge_row(row: dict) -> dict:
     out = row["outcome"] or {}
-    truth, causes = set(row["truth"]), set(out.get("causes") or [])
+    unknown = out.get("label", "UNKNOWN") == "UNKNOWN"
+    # One rule for every system: an UNKNOWN answer names no cause, and an unfinished case is never correct.
+    truth, causes = set(row["truth"]), set() if unknown else set(out.get("causes") or [])
+    finished = row["status"] == "done"
     fix = out.get("fix") or {}
-    return {"correct": causes == truth, "wrong_proven": out.get("label") == "PROVEN" and causes != truth,
-            "unknown": out.get("label", "UNKNOWN") == "UNKNOWN", "fixed": bool(fix.get("ready")),
-            "caught": fix.get("caught", 0) if row["mode"] in ("full", "full_no_lab") else None,
-            "attacked": bool(fix.get("attacks")), "false_alarm": not truth and bool(causes)}
+    return {"correct": finished and causes == truth, "unfinished": not finished, "wrong_proven": out.get("label") == "PROVEN" and causes != truth,
+            "unknown": unknown, "fixed": bool(fix.get("ready")), "caught": fix.get("caught_total", 0),
+            "attacked": bool(fix.get("attacked")), "checks": fix.get("checks", 0),
+            "unfair": fix.get("unfair_checks", 0), "false_alarm": not truth and bool(causes)}
 
 
 def table(rows: list[dict], split: str) -> tuple[list[str], dict]:
@@ -70,17 +73,21 @@ def table(rows: list[dict], split: str) -> tuple[list[str], dict]:
         mine = [r for r in rows if r["mode"] == mode and r["split"] == split]
         s = [judge_row(r) for r in mine]
         n = len(s)
-        count = {k: sum(bool(x[k]) for x in s) for k in ("correct", "wrong_proven", "unknown", "fixed", "false_alarm")}
+        count = {k: sum(bool(x[k]) for x in s) for k in (
+            "correct", "wrong_proven", "unknown", "fixed", "false_alarm", "unfinished")}
         minutes = statistics.median(r["seconds"] for r in mine) / 60
         tokens, cost = sum(r["tokens_in"] + r["tokens_out"] for r in mine), sum(r["cost_usd"] for r in mine)
         size = str(n) if n == expected else f"{n} of {expected} (incomplete)"
+        if count["unfinished"]:
+            size += f", {count['unfinished']} unfinished"
         tail = f"{minutes:.0f} | {tokens:,} | ${cost:.3f} |"
         if split == "nofault":
             lines.append(f"| {MODES[mode]} | {size} | {rate(count['correct'], n)} | {rate(count['false_alarm'], n)} | "
                          f"{rate(count['wrong_proven'], n)} | {rate(count['unknown'], n)} | {tail}")
         else:
             catches = [x for x in s if x["attacked"]]
-            hit = f"{sum(bool(x['caught']) for x in catches)}/{len(catches)} fixes" if catches else "-"
+            hit = (f"{sum(bool(x['caught']) for x in catches)}/{len(catches)} fixes, unfair checks "
+                   f"{sum(x['unfair'] for x in s)}/{sum(x['checks'] for x in s)}") if catches else "-"
             lines.append(f"| {MODES[mode]} | {size} | {rate(count['correct'], n)} | {rate(count['wrong_proven'], n)} | "
                          f"{rate(count['unknown'], n)} | {rate(count['fixed'], n)} | {hit} | {tail}")
         data[mode] = {"n": n, "expected": expected, **count, "median_minutes": round(minutes, 1), "tokens": tokens,

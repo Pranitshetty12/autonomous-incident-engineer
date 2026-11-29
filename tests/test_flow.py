@@ -171,3 +171,63 @@ def test_claim_of_proven_without_the_experiment_is_lowered(conn, monkeypatch):
     go(conn, inv, FakeLLM(lambda *a: ("submit", {"causes": [CAUSE], "label": "PROVEN", "explanation": "e"})))
     out = saved(conn, inv)["outcome"]
     assert out["label"] == "SUPPORTED" and out["claimed"] == "PROVEN"
+
+
+def test_two_commits_are_never_proven_by_the_single_rule(conn, monkeypatch):
+    lab, inv = Lab(conn).install(monkeypatch), start(conn)
+    llm = script([("prove", [1]), ("stop", [])])
+    plain = llm.script
+
+    def pair(system, contents, tools):
+        name, args = plain(system, contents, tools)
+        if "hypotheses" in args:
+            args["hypotheses"] = [{**hypothesis(CAUSE), "suspects": [SHAS[1], CAUSE]}]
+        return name, args
+    llm.script = pair
+    go(conn, inv, llm)
+    assert [k.split(":")[0] for k in lab.ran if k.startswith("prove")] == ["prove_joint"]
+
+
+def test_failure_after_diagnosis_keeps_the_diagnosis(conn, monkeypatch):
+    Lab(conn).install(monkeypatch)
+    inv, llm = start(conn), script(PLAN)
+    plain = llm.script
+    llm.script = lambda s, c, t: ("submit", {}) if "smallest safe" in s else plain(s, c, t)
+    assert go(conn, inv, llm) == "failed"
+    out = saved(conn, inv)["outcome"]
+    assert out["label"] == "PROVEN" and out["causes"] == [CAUSE] and out["fix"] is None and out["ended"]
+
+
+def test_attack_stage_fails_closed(conn, monkeypatch):
+    lab, inv = Lab(conn).install(monkeypatch), start(conn)
+    plain = lab.answer
+
+    def answer(kind, req):
+        if kind == "attack":
+            raise coordinator.LabFailed("sandbox down")
+        return plain(kind, req)
+    lab.answer = answer
+    go(conn, inv, script(PLAN))
+    assert saved(conn, inv)["outcome"]["fix"]["ready"] is False
+    assert conn.execute("SELECT count(*) AS n FROM fixes WHERE status = 'awaiting_approval'").fetchone()["n"] == 0
+
+
+def test_a_real_model_never_continues_a_scripted_case(conn, monkeypatch):
+    Lab(conn).install(monkeypatch)
+    inv = start(conn)
+    conn.execute("UPDATE investigations SET model = 'gemini-x' WHERE id = %s", (inv["id"],))
+    with pytest.raises(ValueError, match="never mixed"):
+        go(conn, inv, script(PLAN))
+
+
+def test_nul_characters_in_untrusted_text_are_harmless(conn, monkeypatch):
+    Lab(conn).install(monkeypatch)
+    monkeypatch.setattr(Tools, "call", lambda self, name, args: "a" + chr(0) + "b")
+    inv = start(conn)
+    assert go(conn, inv, script(PLAN)) == "done"
+
+
+def test_no_hypothesis_is_an_honest_unknown(conn, monkeypatch):
+    lab, inv = Lab(conn).install(monkeypatch), start(conn)
+    assert go(conn, inv, FakeLLM(lambda *a: ("submit", {"hypotheses": []}))) == "done"
+    assert saved(conn, inv)["outcome"]["label"] == "UNKNOWN" and lab.ran == []

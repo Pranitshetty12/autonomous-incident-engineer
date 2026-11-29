@@ -30,7 +30,7 @@ export async function get<T>(path: string): Promise<T> {
 
 export async function post(path: string, body: unknown, headers: Record<string, string> = {}) {
   const r = await fetch(path, { method: 'POST', body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json', ...headers } })
+    headers: { 'content-type': 'application/json', 'x-requested-with': 'dashboard', ...headers } })
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `The server answered ${r.status}`)
   return r.json()
 }

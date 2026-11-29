@@ -1,0 +1,68 @@
+# Autonomous Incident Engineer
+
+> **Work in progress.** Built and tested: everything under "Works now". Not measured yet: how well a real model does.
+
+A system breaks. AI agents investigate, recreate the failure in a safe copy, test each suspected cause with controls,
+write a fix, try to break that fix, and prepare a pull request for human approval. A label of PROVEN comes from plain
+code after 20 controlled runs, never from a model.
+
+![Case page](docs/case.jpg)
+
+*Screenshot of a pipeline test: the experiments are real, the theories come from a scripted test model and are not an
+AI result.*
+
+## Results
+
+| What | Measured |
+|---|---|
+| M2 gate: 3 bad deploys, scripted suspects, full controlled experiment | 3 of 3 PROVEN, 60 of 60 runs as the rule requires (`results/m2_gate.jsonl`) |
+| First gate attempt, laptop busy | 1 fault tested, labelled UNKNOWN; the cause was host noise (`results/m2_gate_first_attempt_noisy_host.jsonl`) |
+| Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |
+| Root-cause accuracy, wrong PROVEN, fix success for A, B, C | Not measured yet (needs a model key) |
+
+Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
+
+## Limits
+- Author-made benchmark: one person, with Claude, wrote the shop, the faults and the system.
+- "Proven" means shown in this reproduction, not certain in production.
+- One laptop. A full experiment takes about 14 minutes because only one sandbox runs at a time.
+- Faults are bad deploys and config changes only. Retrieval is lexical. See [THREAT_MODEL](docs/THREAT_MODEL.md).
+
+## Start
+
+Needs Docker (about 4 GB for it) and Python 3.11+.
+
+```
+python start.py
+```
+
+Then open http://127.0.0.1:8300. To let agents work, put a Gemini API key in `.env` as `GEMINI_API_KEY` and run the
+command again. Capture an incident, then press Investigate.
+
+## Works now
+- A five-service shop, as a separate git repository per scenario with ordinary history and harmless changes: 12
+  development faults, 6 held out, 3 without a fault, 3 with misleading log instructions
+- Real telemetry: OpenTelemetry to ClickHouse, captured before and after each deploy with identical traffic
+- The lab: BROKEN, REVERT, CONTROL, REAPPLY, random order, host-noise check, joint causes, cleanup
+- Role-checked MCP tools, hybrid retrieval, per-incident read-only database users
+- Coordinator with durable steps, budgets and crash resume; Investigator, Experimenter, Fixer, Attacker; Judge in code
+- Approval flow: local branch and PR text only
+- Dashboard, dark and light, phone to desktop
+- Evaluation harness that refuses scripted results and marks incomplete sets
+
+## Planned
+- Run the evaluation with a real model and publish the tables
+- CI confirmed on GitHub, v0.1 and v1.0 tags, GIF of a real run
+
+## Docs
+[Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),
+[Decisions](docs/DECISIONS.md), [Demo script](docs/DEMO_SCRIPT.md), [Interview questions](docs/INTERVIEW.md),
+[Progress](docs/PROGRESS.md), [Original requirements](docs/REQUIREMENTS.md)
+
+## Tests
+```
+pip install -r docker/platform.txt -r docker/shop.txt -r docker/test.txt
+pytest                         # database tests need AIE_TEST_DATABASE_URL
+```
+CI also builds the images and runs isolation probes inside a real sandbox. `tests/live_mcp_probe.py` makes 33 checks
+against the running MCP server.

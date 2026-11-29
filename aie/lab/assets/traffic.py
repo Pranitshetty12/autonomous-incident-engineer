@@ -5,6 +5,7 @@ wrong total is detected independently of the shop code.
 """
 import asyncio
 import json
+import os
 import random
 import sys
 import time
@@ -209,4 +210,5 @@ async def replay(script):
 
 
 if __name__ == "__main__":
-    print("RESULT " + json.dumps(asyncio.run(replay(json.load(open(sys.argv[1]))))), flush=True)
+    outcome = asyncio.run(replay(json.load(open(sys.argv[1]))))
+    print("RESULT", os.environ["NONCE"], json.dumps(outcome), flush=True)

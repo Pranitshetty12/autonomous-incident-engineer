@@ -44,6 +44,7 @@ class Lab:
 
     def answer(self, kind, req):
         if kind == "matrix":
+            assert req["singles"] == (len(req["suspects"]) == 2 and req["reps"] == 5)
             gone = self.causes <= set(req["suspects"]) and bool(self.causes)
             runs = [{"condition": c, "rep": r, "present": bool(self.causes) and not (c == "REVERT" and gone)}
                     for c in req["conditions"] for r in range(req["reps"])]

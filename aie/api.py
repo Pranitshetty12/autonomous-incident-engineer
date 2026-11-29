@@ -2,11 +2,11 @@
 import hmac
 import json
 import os
-import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -25,6 +25,14 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Autonomous Incident Engineer", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def same_site_only(request: Request, call_next):
+    """Another website cannot set this header, so it cannot start work in the person's name."""
+    if request.method == "POST" and request.headers.get("x-requested-with") != "dashboard":
+        return JSONResponse({"detail": "missing request header"}, 403)
+    return await call_next(request)
 
 
 def rows(sql, *args):
@@ -48,9 +56,13 @@ def incidents():
 
 @app.post("/api/incidents/{incident}/capture")
 def capture(incident: str):
-    if not re.fullmatch(r"inc-[0-9a-f]{4}", incident):
-        raise HTTPException(422, "bad incident id")
-    with db.connect() as c:
+    if incident not in CATALOG:
+        raise HTTPException(404, "unknown incident")
+    with db.connect() as c, c.transaction():
+        # A new capture would replace the repository and evidence that existing cases rely on.
+        if c.execute("SELECT 1 FROM investigations WHERE incident_id = %s", (incident,)).fetchone() or c.execute(
+                "SELECT 1 FROM incidents WHERE id = %s AND status = 'capturing'", (incident,)).fetchone():
+            raise HTTPException(409, "already captured")
         c.execute("INSERT INTO incidents (id, status) VALUES (%s, 'capturing') ON CONFLICT (id) DO UPDATE "
                   "SET status = 'capturing'", (incident,))
         c.execute("INSERT INTO jobs (kind, request) VALUES ('capture', %s)", (Jsonb({"incident": incident}),))

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS investigations (
     id bigserial PRIMARY KEY, incident_id text REFERENCES incidents, mode text NOT NULL,
     status text NOT NULL DEFAULT 'queued', note text, model text, tokens_in bigint DEFAULT 0,
     tokens_out bigint DEFAULT 0, cost_usd numeric DEFAULT 0, llm_calls int DEFAULT 0, outcome jsonb,
+    active_seconds double precision DEFAULT 0, batch text,
     created_at timestamptz DEFAULT now(), started_at timestamptz, finished_at timestamptz);
 CREATE TABLE IF NOT EXISTS steps (
     investigation_id bigint REFERENCES investigations, key text, output jsonb,
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS audit (
     investigation_id bigint, action text, allowed boolean, detail jsonb);
 CREATE TABLE IF NOT EXISTS chunks (
     incident_id text, path text, line int, body text, embedding vector(384), PRIMARY KEY (incident_id, path, line));
+ALTER TABLE investigations ADD COLUMN IF NOT EXISTS active_seconds double precision DEFAULT 0;
+ALTER TABLE investigations ADD COLUMN IF NOT EXISTS batch text;
 CREATE INDEX IF NOT EXISTS chunks_text ON chunks USING gin (to_tsvector('english', body));
 """
 
@@ -74,10 +77,19 @@ def init(mcp_password: str | None = None):
         c.execute("SELECT pg_advisory_unlock(7)")
 
 
+def clean(value):
+    """Postgres json cannot hold NUL characters, and untrusted text may contain them."""
+    if isinstance(value, str):
+        return value.replace(chr(0), "")
+    if isinstance(value, dict):
+        return {clean(k): clean(v) for k, v in value.items()}
+    return [clean(v) for v in value] if isinstance(value, (list, tuple)) else value
+
+
 def audit(conn, actor, action, *, role=None, incident=None, investigation=None, allowed=True, **detail):
     conn.execute("INSERT INTO audit (actor, role, incident_id, investigation_id, action, allowed, detail) "
                  "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                 (actor, role, incident, investigation, action, allowed, Jsonb(detail)))
+                 (actor, role, incident, investigation, action, allowed, Jsonb(clean(detail))))
 
 
-__all__ = ["Jsonb", "audit", "connect", "init"]
+__all__ = ["Jsonb", "audit", "clean", "connect", "init"]

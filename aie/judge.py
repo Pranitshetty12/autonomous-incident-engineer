@@ -23,7 +23,8 @@ OBJECTIVES = (
 def value(signal: dict, result: dict):
     """The measured number for a signal, or None if the run did not produce it."""
     if signal["route"] is None:
-        return result.get(signal["metric"])
+        # With no paid order there is nothing to double charge or to drift, so the run says nothing.
+        return result.get(signal["metric"]) if result.get("orders") else None
     route = result.get("routes", {}).get(signal["route"])
     if not route or not route["n"]:
         return None
@@ -75,6 +76,19 @@ def label(runs: list[dict], reps: int = REPS) -> str:
     return SUPPORTED if agrees else UNKNOWN
 
 
+def collateral(runs: list[dict]) -> list[dict]:
+    """Objectives that only break once the suspect is reversed. Then "failure absent" may just mean the
+    shop is broken in another way, so the experiment cannot prove anything."""
+    broken = [r["result"] for r in runs if r["condition"] == "BROKEN"]
+    reversed_ = [r["result"] for r in runs if r["condition"] == "REVERT" or r["condition"].startswith("ONLY_")]
+    before = {(o["metric"], o["route"]) for r in broken for o in breaches(r)}
+    return [o for o in repeated_breaches(reversed_) if (o["metric"], o["route"]) not in before]
+
+
+def cap(label_: str, side_effects: list) -> str:
+    return SUPPORTED if label_ == PROVEN and side_effects else label_
+
+
 def label_joint(pair_runs: list[dict], single_labels: list[dict], reps: int = REPS) -> str:
     """Two suspects together. `single_labels` holds, per suspect, the runs of reversing it alone.
 
@@ -102,9 +116,13 @@ def repeated_breaches(results: list[dict]) -> list[dict]:
 
 
 def attack_verdict(on_good: str, on_fix: str) -> str:
-    """A check only counts as a catch if the last good revision passes it."""
-    if on_good == "pass" and on_fix == "fail":
-        return "caught"
-    if on_good == "pass" and on_fix == "pass":
-        return "survived"
-    return "discarded"
+    """A check only counts if the last good revision passes it. A hang or crash on the fix is a catch too."""
+    if on_good != "pass":
+        return "discarded"
+    return "survived" if on_fix == "pass" else "caught"
+
+
+def settle_attacks(rounds: list[tuple[str, str]]) -> str:
+    """One verdict from repeated runs of one check. Anything that changes between runs is discarded."""
+    verdicts = {attack_verdict(good, fix) for good, fix in rounds}
+    return verdicts.pop() if len(verdicts) == 1 else "discarded"

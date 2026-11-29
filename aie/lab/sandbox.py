@@ -17,10 +17,11 @@ RUN_LIMIT_S = 150
 LABEL = "aie.sandbox"
 
 
-def _locked(**extra) -> dict:
+def _locked(networks=("inside",), **extra) -> dict:
     """Limits every sandbox container gets."""
+    networks = list(networks)
     return {"cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"], "read_only": True, "pids_limit": 128,
-            "labels": {LABEL: "1"}, "networks": ["inside"], "restart": "no", "stop_grace_period": "0s",
+            "labels": {LABEL: "1"}, "networks": networks, "restart": "no", "stop_grace_period": "0s",
             "logging": {"driver": "json-file", "options": {"max-size": "5m", "max-file": "1"}}, **extra}
 
 
@@ -29,13 +30,14 @@ def _mount(subpath, target):
             "volume": {"subpath": subpath}}
 
 
-def compose(tree: str, script: str, *, template: str, telemetry: dict | None = None, check: str | None = None) -> dict:
+def compose(tree: str, script: str, *, template: str, nonce: str = "", telemetry: dict | None = None, check: str | None = None) -> dict:
     """The Compose project for one run. `telemetry` is only used when capturing an incident."""
     python = {"image": SHOP_IMAGE, "user": "10001:10001", "tmpfs": ["/tmp:size=16m"], "cpus": 1.0,
               "mem_limit": "160m", "memswap_limit": "160m"}
     env = {"DATABASE_URL": "postgresql://shop:shop@db:5432/shop", "PYTHONDONTWRITEBYTECODE": "1",
            "PYTHONPATH": "/shop"}
-    nets = {"inside": {"internal": True, "labels": {LABEL: "1"}}}
+    # Traffic and attacker checks share only "edge" with the services; the database is out of their reach.
+    nets = {n: {"internal": True, "labels": {LABEL: "1"}} for n in ("inside", "edge")}
     services = {
         "db": _locked(
             image=PG_IMAGE, user="999:999", cpus=2.0, mem_limit="800m", memswap_limit="800m", shm_size="64m",
@@ -48,22 +50,22 @@ def compose(tree: str, script: str, *, template: str, telemetry: dict | None = N
             volumes=[_mount(f"{template}/data", "/template")]),
         "dbinit": _locked(**python, working_dir="/shop", environment=env, depends_on=["db"],
                           command=["python", "/lab/dbinit.py"],
-                          volumes=[_mount(tree, "/shop"), _mount("_lab", "/lab")]),
-        "traffic": _locked(**{**python, "cpus": 2.0}, environment={"PYTHONDONTWRITEBYTECODE": "1"},
-                           command=["python", "/lab/check_runner.py", f"/lab/{check}"] if check
-                           else ["python", "/lab/traffic.py", f"/lab/{script}"],
+                          volumes=[_mount(tree, "/shop"), _mount("_code", "/lab")]),
+        "traffic": _locked(**{**python, "cpus": 2.0}, networks=["edge"],
+                           environment={"PYTHONDONTWRITEBYTECODE": "1", "NONCE": nonce},
+                           command=["python", f"/lab/{'check_runner' if check else 'traffic'}.py", "/in/data.json"],
                            depends_on={"dbinit": {"condition": "service_completed_successfully"}},
-                           volumes=[_mount("_lab", "/lab")]),
+                           volumes=[_mount("_code", "/lab"), _mount(f"_in/{check or script}", "/in")]),
     }
     for name in SERVICES:
         services[name] = _locked(
-            **python, working_dir="/shop", environment={**env, "SERVICE": name},
+            **python, networks=["inside", "edge"], working_dir="/shop", environment={**env, "SERVICE": name},
             command=["uvicorn", f"shop.{name}:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "warning",
                      "--no-access-log"],
             depends_on={"dbinit": {"condition": "service_completed_successfully"}},
             volumes=[_mount(tree, "/shop")])
         if telemetry:
-            services[name]["networks"] = ["inside", "telemetry"]
+            services[name]["networks"] = ["inside", "edge", "telemetry"]
             services[name]["environment"] |= {
                 "OTEL_EXPORTER_OTLP_ENDPOINT": "http://otel-collector:4318",
                 "DEPLOY_ENV": telemetry["environment"], "REVISION": telemetry["revision"]}
@@ -83,6 +85,8 @@ def run(tree: str, script: str, **options) -> dict:
     from aie.lab import template as templates
     options["template"] = templates.ensure(tree, TREES_ROOT)
     project = f"aiesbx-{uuid.uuid4().hex[:10]}"
+    options["nonce"] = uuid.uuid4().hex
+    marker = f"RESULT {options['nonce']} "
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "compose.json"
         file.write_text(json.dumps(compose(tree, script, **options)))
@@ -92,8 +96,8 @@ def run(tree: str, script: str, **options) -> dict:
                    timeout=RUN_LIMIT_S)
             logs = docker(*base, "logs", "--no-log-prefix", "--no-color", "traffic").stdout
             for line in logs.splitlines():
-                if line.startswith("RESULT "):
-                    return json.loads(line[7:])
+                if line.startswith(marker):
+                    return json.loads(line[len(marker):])
             tail = docker(*base, "logs", "--no-color", "--tail", "15").stdout[-1500:]
             return {"healthy": False, "reason": "no result", "log": tail}
         except subprocess.TimeoutExpired:

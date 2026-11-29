@@ -6,11 +6,13 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 ENV = ROOT / ".env"
 text = ENV.read_text() if ENV.exists() else ""
-have = {line.split("=", 1)[0] for line in text.splitlines() if "=" in line}
+if text and not text.endswith("\n"):
+    text += "\n"
+have = {line.split("=", 1)[0] for line in text.splitlines() if "=" in line and line.split("=", 1)[1].strip()}
 for name in ("POSTGRES_PASSWORD", "CLICKHOUSE_PASSWORD", "MCP_SIGNING_KEY", "MCP_DB_PASSWORD", "APPROVAL_TOKEN"):
     if name not in have:
         text += f"{name}={secrets.token_hex(24)}\n"
-if "GEMINI_API_KEY" not in have:
+if "GEMINI_API_KEY=" not in text:
     text += "# Paste your key from https://aistudio.google.com/apikey\nGEMINI_API_KEY=\n"
 ENV.write_text(text)
 code = subprocess.run(["docker", "compose", "up", "-d", "--build"], cwd=ROOT).returncode
