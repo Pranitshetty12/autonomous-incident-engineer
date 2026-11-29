@@ -3,6 +3,7 @@ import json
 import os
 import random
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from aie import judge
 from aie.lab import gitops, sandbox
 
 TREES = Path(os.environ.get("TREES_ROOT", "/trees"))
+BUSY = "host too busy to measure"
 PARALLEL = int(os.environ.get("LAB_PARALLEL", "1"))
 
 
@@ -41,7 +43,8 @@ def order(conditions, reps: int, seed: int) -> list[tuple[str, int]]:
 
 
 def execute(plan: dict, script: str, signal: dict, *, reps: int, seed: int, conditions=judge.CONDITIONS,
-            done=(), on_run=lambda run: None, run=sandbox.run, stop=lambda: False) -> list[dict]:
+            done=(), on_run=lambda run: None, run=sandbox.run, stop=lambda: False,
+            pause=time.sleep) -> list[dict]:
     """Run what is not in `done`. Each finished run is handed to `on_run` before the next starts."""
     for tree in set(plan["trees"].values()):
         gitops.materialise(plan["repo"], tree, TREES)
@@ -52,10 +55,17 @@ def execute(plan: dict, script: str, signal: dict, *, reps: int, seed: int, cond
         condition, rep = item
         if stop():
             return None
-        for attempt in (1, 2, 3):  # an invalid run says nothing, so it is repeated
+        broken_runs = 0
+        for attempt in range(1, 9):  # an invalid run says nothing, so it is repeated
             result = run(plan["trees"][condition], script)
             seen = judge.present(signal, result)
             if seen is not None:
+                break
+            if result.get("reason") == BUSY:
+                pause(min(15 * attempt, 60))  # give the host time to calm down
+                continue
+            broken_runs += 1
+            if broken_runs == 3:
                 break
         record = {"condition": condition, "rep": rep, "attempts": attempt, "present": seen,
                   "value": judge.value(signal, result), "tree": plan["trees"][condition], "result": result}
