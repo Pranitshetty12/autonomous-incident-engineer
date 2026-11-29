@@ -1,0 +1,9 @@
+# Seconds allowed per upstream service.
+timeouts_s:
+  catalog: 3.0
+  cart: 3.0
+  checkout: 6.0
+  payments: 3.0
+# GET requests are safe to repeat.
+get_attempts: 2
+retry_backoff_s: 0.05

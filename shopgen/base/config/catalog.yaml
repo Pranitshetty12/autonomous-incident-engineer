@@ -1,0 +1,4 @@
+pool_max: 12
+acquire_timeout_s: 3.0
+page_size: 20
+price_cache_ttl_s: 30

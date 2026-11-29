@@ -1,0 +1,139 @@
+name: aie
+x-small: &small
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+
+services:
+  postgres:
+    <<: *small
+    image: pgvector/pgvector@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment: { POSTGRES_USER: aie, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: aie }
+    command: postgres -c shared_buffers=48MB -c max_connections=60
+    mem_limit: 256m
+    networks: [data]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: "pg_isready -h 127.0.0.1 -U aie", interval: 2s, retries: 40 }
+
+  clickhouse:
+    <<: *small
+    image: clickhouse/clickhouse-server@sha256:815d06a94a3f4e76c8eb28ec78a80b700611c1a76869e3faa7d5119c83ce60d2
+    environment:
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: otel
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    mem_limit: 900m
+    networks: [data]
+    volumes:
+      - chdata:/var/lib/clickhouse
+      - ./docker/clickhouse.xml:/etc/clickhouse-server/config.d/small.xml:ro
+    healthcheck: { test: "wget -qO- http://127.0.0.1:8123/ping", interval: 2s, retries: 60 }
+
+  otel-collector:
+    <<: *small
+    image: otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    command: ["--config=/etc/collector.yaml"]
+    environment: { CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}" }
+    mem_limit: 256m
+    networks: [data, telemetry]
+    volumes: [./docker/collector.yaml:/etc/collector.yaml:ro]
+    depends_on: { clickhouse: { condition: service_healthy } }
+
+  shop-image: # built so the lab can start sandboxes; exits at once
+    image: aie-shop:1
+    build: { context: ., dockerfile: docker/Dockerfile, target: shop }
+    command: ["true"]
+    restart: "no"
+    network_mode: none
+
+  lab: # the only service with the Docker socket; it has no model key and no internet
+    <<: *small
+    image: aie-lab:1
+    build: { context: ., dockerfile: docker/Dockerfile, target: lab }
+    environment:
+      AIE_DATABASE_URL: postgresql://aie:${POSTGRES_PASSWORD}@postgres:5432/aie
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      MCP_SIGNING_KEY: ${MCP_SIGNING_KEY}
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD}
+      LAB_PARALLEL: ${LAB_PARALLEL:-1}
+      TELEMETRY_NETWORK: aie_telemetry
+    mem_limit: 256m
+    networks: [data]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - trees:/trees
+      - repos:/repos
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      shop-image: { condition: service_completed_successfully }
+
+  mcp:
+    <<: *small
+    image: aie-app:1
+    build: { context: ., dockerfile: docker/Dockerfile, target: app }
+    command: ["python", "-m", "aie.mcp_server"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      AIE_DATABASE_URL: postgresql://mcp:${MCP_DB_PASSWORD}@postgres:5432/aie
+      MCP_SIGNING_KEY: ${MCP_SIGNING_KEY}
+    mem_limit: 192m
+    networks: [data, tools]
+    volumes: ["repos:/repos:ro"]
+    depends_on: { postgres: { condition: service_healthy }, clickhouse: { condition: service_healthy } }
+
+  coordinator: # holds the model key; no Docker socket, no repositories, no telemetry credentials
+    <<: *small
+    image: aie-app:1
+    command: ["python", "-m", "aie.coordinator"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      AIE_DATABASE_URL: postgresql://aie:${POSTGRES_PASSWORD}@postgres:5432/aie
+      MCP_SIGNING_KEY: ${MCP_SIGNING_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      LLM_RPM: ${LLM_RPM:-8}
+      INVESTIGATION_USD: ${INVESTIGATION_USD:-0.25}
+      TOTAL_USD: ${TOTAL_USD:-5}
+    mem_limit: 192m
+    networks: [data, tools, internet]
+    depends_on: { mcp: { condition: service_started }, lab: { condition: service_started } }
+
+  api:
+    <<: *small
+    image: aie-api:1
+    build: { context: ., dockerfile: docker/Dockerfile, target: api }
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      AIE_DATABASE_URL: postgresql://aie:${POSTGRES_PASSWORD}@postgres:5432/aie
+      APPROVAL_TOKEN: ${APPROVAL_TOKEN}
+      CATALOG: inc-3f9a inc-b27c inc-81de inc-5c04 inc-e6b8 inc-09f3 inc-d4a1 inc-72c5 inc-a8e0 inc-16bd inc-f35e inc-4d97 inc-c02b inc-68fa inc-97d2 inc-2ea6 inc-b591 inc-0c7f inc-7b13 inc-e90d inc-35f8 inc-da4c inc-1f62 inc-8ac9
+    mem_limit: 192m
+    ports: ["127.0.0.1:8300:8300"]
+    networks: [data, front]
+    depends_on: { lab: { condition: service_started } }
+
+networks:
+  data: { internal: true }
+  tools: { internal: true }
+  telemetry: { internal: true, name: aie_telemetry }
+  internet: {}
+  front: {}
+
+volumes:
+  pgdata:
+  chdata:
+  trees: { name: aie_trees }
+  repos: { name: aie_repos }

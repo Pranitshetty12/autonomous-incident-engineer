@@ -1,0 +1,7 @@
+pool_max: 12
+acquire_timeout_s: 3.0
+cart_timeout_s: 2.0
+catalog_timeout_s: 2.0
+payment_timeout_s: 2.0
+payment_attempts: 3
+payment_backoff_s: 0.05

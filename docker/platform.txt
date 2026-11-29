@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+mcp==2.3.0
+psycopg[binary]==3.3.9
+clickhouse-connect==1.13.0
+PyYAML==6.0.4

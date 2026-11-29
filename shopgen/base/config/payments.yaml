@@ -1,0 +1,5 @@
+pool_max: 10
+acquire_timeout_s: 3.0
+# Concurrent charges accepted before replying 503.
+max_inflight: 60
+processor_latency_s: 0.15
