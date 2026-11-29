@@ -43,7 +43,7 @@ class Gemini:
     real = True
 
     def __init__(self, key=None, model=None, rpm=None, client=None, sleep=time.sleep):
-        self.key = key or os.environ["GEMINI_API_KEY"]
+        self.key = (key or os.environ["GEMINI_API_KEY"]).strip()
         self.model = model or os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
         if self.model not in PRICES:
             raise ValueError(f"no price known for {self.model}, so the dollar limit cannot be enforced")

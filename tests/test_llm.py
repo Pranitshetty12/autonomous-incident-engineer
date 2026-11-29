@@ -67,3 +67,19 @@ def test_daily_quota_pauses_and_unknown_model_is_refused():
 
 def test_fake_model_is_marked():
     assert FakeLLM(None).real is False and Gemini(key="k").real is True
+
+
+def test_spaces_around_the_key_are_ignored():
+    assert Gemini(key=" k ").key == "k"
+
+
+def test_a_transport_error_is_not_reported_with_the_key():
+    import httpx
+
+    class Broken:
+        def post(self, *a, **k):
+            raise httpx.ConnectError("header k-secret")
+
+    with pytest.raises(QuotaExhausted) as failure:
+        Gemini(key="k-secret", rpm=60000, client=Broken(), sleep=lambda s: None).generate("s", [], [])
+    assert "k-secret" not in str(failure.value)
