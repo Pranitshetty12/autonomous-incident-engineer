@@ -15,7 +15,7 @@ if "GEMINI_API_KEY" not in have:
 ENV.write_text(text)
 code = subprocess.run(["docker", "compose", "up", "-d", "--build"], cwd=ROOT).returncode
 if code == 0:
-    print("\nDashboard: http://localhost:8300")
+    print("\nDashboard: http://127.0.0.1:8300")
     print("To approve or reject a fix you need APPROVAL_TOKEN from the .env file.")
     if not any(x.startswith("GEMINI_API_KEY=") and len(x) > 20 for x in text.splitlines()):
         print("No GEMINI_API_KEY in .env yet: the lab works, agents will wait.")
