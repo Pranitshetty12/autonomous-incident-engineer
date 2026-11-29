@@ -44,7 +44,7 @@ def record(seed, coupon=None):
             "view": rng.randrange(20, 120), "items": [[p, rng.randrange(1, 4)] for p in rng.sample(range(20, 120), 2)],
             "currency": rng.choice(["USD", "EUR", "JPY"]), "coupon": rng.choice([None, "SAVE10", "SAVE15"]),
             "bad_coupon": (coupon or "WELCOME5") if n % 2 == 0 else None, "duplicate": n % 3 == 0})
-    for burst, at in enumerate((2.5, 5.5)):
+    for burst, at in enumerate((1.0, 2.5, 4.0, 5.5, 7.0)):
         for n in range(10):
             sessions.append({"id": f"b{seed}-{burst}-{n}", "at": at, "pay_at": at + 1.2, "items": [[p, 1] for p in HOT], "currency": "USD",
                              "coupon": None, "category": None, "view": None, "bad_coupon": None, "duplicate": n < 4})
