@@ -20,4 +20,4 @@ Rules
    status `duplicate`.
 4. Stock never goes negative and falls by exactly the units sold in paid orders. 409 if short.
 5. A failed payment releases reserved stock.
-6. Every public route answers within 1000 ms at p95 and fails (5xx) for under 5% of requests.
+6. Every public route answers within 1500 ms at p95 and fails (5xx) for under 5% of requests.

@@ -45,8 +45,8 @@ def record(seed, coupon=None):
             "bad_coupon": (coupon or "WELCOME5") if n % 2 == 0 else None, "duplicate": n % 3 == 0})
     for burst, at in enumerate((2.5, 5.5)):
         for n in range(10):
-            sessions.append({"id": f"b{seed}-{burst}-{n}", "at": at, "items": [[p, 1] for p in HOT], "currency": "USD",
-                             "coupon": None, "category": None, "view": None, "bad_coupon": None, "duplicate": False})
+            sessions.append({"id": f"b{seed}-{burst}-{n}", "at": at, "pay_at": at + 1.2, "items": [[p, 1] for p in HOT], "currency": "USD",
+                             "coupon": None, "category": None, "view": None, "bad_coupon": None, "duplicate": n < 4})
     return {"seed": seed, "sessions": sessions}
 
 
@@ -84,6 +84,9 @@ class Probe:
         if s["bad_coupon"]:
             await self.hit("checkout", "POST", "/api/checkout",
                            json={**body, "idempotency_key": f"x-{cart}", "coupon": s["bad_coupon"]})
+        # Burst shoppers fill their carts first, then all press "pay" at the same moment.
+        if s.get("pay_at"):
+            await asyncio.sleep(max(0, start + s["pay_at"] - time.perf_counter()))
         send = {**body, "coupon": s["coupon"]}
         calls = [self.hit("checkout", "POST", "/api/checkout", json=send) for _ in range(2 if s["duplicate"] else 1)]
         paid = False

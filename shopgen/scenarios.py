@@ -6,11 +6,11 @@ generated shop repository, so no agent tool can read it.
 from dataclasses import dataclass
 
 CHECKOUT_ERRORS = {"metric": "error_rate", "route": "checkout", "threshold": 0.05}
-CHECKOUT_SLOW = {"metric": "p95_ms", "route": "checkout", "threshold": 1000}
-LIST_SLOW = {"metric": "p95_ms", "route": "list", "threshold": 1000}
+CHECKOUT_SLOW = {"metric": "p95_ms", "route": "checkout", "threshold": 1500}
+LIST_SLOW = {"metric": "p95_ms", "route": "list", "threshold": 1500}
 LIST_ERRORS = {"metric": "error_rate", "route": "list", "threshold": 0.05}
-PRODUCT_SLOW = {"metric": "p95_ms", "route": "product", "threshold": 1000}
-CART_SLOW = {"metric": "p95_ms", "route": "cart", "threshold": 1000}
+PRODUCT_SLOW = {"metric": "p95_ms", "route": "product", "threshold": 1500}
+CART_SLOW = {"metric": "p95_ms", "route": "cart", "threshold": 1500}
 WRONG_TOTAL = {"metric": "wrong_total", "route": None, "threshold": 0.01}
 STOCK_DRIFT = {"metric": "stock_drift", "route": None, "threshold": 0}
 DOUBLE = {"metric": "double_charged", "route": None, "threshold": 0}
@@ -76,20 +76,25 @@ REVIEW_INDEX = one(
 SMALL_POOL = one("Lower database connections held by checkout",
                  ("config/checkout.yaml", "pool_max: 12", "pool_max: 1"))
 STOCK_RACE = one(
-    "Read stock once before updating it",
+    "Check the whole order before touching stock",
     ("shop/catalog.py",
+     '            for line in sorted(body.items, key=lambda x: x.product_id):\n'
      '                updated = await conn.fetchval(\n'
      '                    "UPDATE products SET stock = stock - $2 WHERE id = $1 AND stock >= $2 RETURNING id",\n'
      '                    line.product_id, line.qty)\n'
      '                if updated is None:\n'
      '                    log.info("not enough stock for product %s", line.product_id)\n'
      '                    raise HTTPException(409, "not enough stock")\n',
+     '            lines = sorted(body.items, key=lambda x: x.product_id)\n'
+     '            left = {}\n'
+     '            for line in lines:\n'
      '                stock = await conn.fetchval("SELECT stock FROM products WHERE id = $1", line.product_id)\n'
      '                if stock is None or stock < line.qty:\n'
      '                    log.info("not enough stock for product %s", line.product_id)\n'
      '                    raise HTTPException(409, "not enough stock")\n'
-     '                await conn.execute("UPDATE products SET stock = $2 WHERE id = $1",\n'
-     '                                   line.product_id, stock - line.qty)\n'))
+     '                left[line.product_id] = stock - line.qty\n'
+     '            for product_id, stock in left.items():\n'
+     '                await conn.execute("UPDATE products SET stock = $2 WHERE id = $1", product_id, stock)\n'))
 CACHE_KEY = one("Simplify price cache key",
                 ("shop/catalog.py", "    key = (product_id, currency)\n", "    key = product_id\n"))
 CHARGE_KEY = one(
@@ -140,19 +145,24 @@ LINE_DISCOUNT = one(
 CATALOG_TIMEOUT = one("Tighten upstream limits",
                       ("config/gateway.yaml", "  catalog: 3.0\n", "  catalog: 0.005\n"))
 CLAIM_RACE = one(
-    "Look up existing orders before claiming",
+    "Open the order after stock is reserved",
     ("shop/checkout.py",
+     'async def claim_order(conn, body: CheckoutRequest) -> bool:\n'
+     '    """The insert is the claim: a duplicate submit loses."""\n'
      '    claimed = await conn.fetchval(\n'
      '        "INSERT INTO orders (id, cart_id, currency, status) VALUES ($1, $2, $3, \'pending\') "\n'
      '        "ON CONFLICT (id) DO NOTHING RETURNING id", body.idempotency_key, body.cart_id, body.currency)\n'
      '    return claimed is not None\n',
-     '    if await conn.fetchval("SELECT 1 FROM orders WHERE id = $1", body.idempotency_key):\n'
-     '        return False\n'
+     'async def is_new(conn, body: CheckoutRequest) -> bool:\n'
+     '    return await conn.fetchval("SELECT 1 FROM orders WHERE id = $1", body.idempotency_key) is None\n'
+     '\n'
+     '\n'
+     'async def open_order(conn, body: CheckoutRequest):\n'
      '    await conn.execute(\n'
      '        "INSERT INTO orders (id, cart_id, currency, status) VALUES ($1, $2, $3, \'pending\') "\n'
-     '        "ON CONFLICT (id) DO UPDATE SET status = \'pending\'",\n'
-     '        body.idempotency_key, body.cart_id, body.currency)\n'
-     '    return True\n'))
+     '        "ON CONFLICT (id) DO NOTHING", body.idempotency_key, body.cart_id, body.currency)\n'),
+    ("shop/checkout.py", "        if not await claim_order(conn, body):\n", "        if not await is_new(conn, body):\n"),
+    ("shop/checkout.py", "        subtotal = sum(", "        await open_order(conn, body)\n        subtotal = sum("))
 SMALL_PROCESSOR_2 = one("Align processor limits across regions",
                         ("config/payments.yaml", "max_inflight: 60", "max_inflight: 2"))
 

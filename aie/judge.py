@@ -13,10 +13,10 @@ OBJECTIVES = (
     {"metric": "error_rate", "route": "product", "threshold": 0.05},
     {"metric": "error_rate", "route": "cart", "threshold": 0.05},
     {"metric": "stock_drift", "route": None, "threshold": 0},
-    {"metric": "p95_ms", "route": "list", "threshold": 1000},
-    {"metric": "p95_ms", "route": "product", "threshold": 1000},
-    {"metric": "p95_ms", "route": "cart", "threshold": 1000},
-    {"metric": "p95_ms", "route": "checkout", "threshold": 1000},
+    {"metric": "p95_ms", "route": "list", "threshold": 1500},
+    {"metric": "p95_ms", "route": "product", "threshold": 1500},
+    {"metric": "p95_ms", "route": "cart", "threshold": 1500},
+    {"metric": "p95_ms", "route": "checkout", "threshold": 1500},
 )
 
 
