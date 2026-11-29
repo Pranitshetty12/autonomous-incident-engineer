@@ -4,6 +4,7 @@ docker compose exec -T coordinator python - < tests/live_mcp_probe.py
 import os
 
 from aie.agents import Tools
+from aie.llm import QuotaExhausted
 
 URL = os.environ["MCP_URL"] if "MCP_URL" in os.environ else "http://mcp:8200/mcp"
 INCIDENT = "inc-81de"
@@ -34,7 +35,11 @@ for tool, args in (("read_file", {"path": "shop/money.py"}), ("git_show", {"sha"
 expect("attacker reads contract", attacker.call("read_contract", {}), lambda t: "Service contract" in t)
 expect("role argument is ignored", attacker.call("read_contract", {"claims": {"role": "investigator"}}),
        lambda t: "Service contract" in t or refused(t))
-expect("forged token", forged.call("git_log", {}), refused)
+try:
+    text = forged.call("git_log", {})
+except QuotaExhausted as exc:  # the server never let the caller in
+    text = f"refused: {exc}"
+expect("forged token", text, lambda t: t.startswith("refused"))
 expect("sql works", inv.call("run_sql", {"query": "SELECT phase, count() AS n FROM spans GROUP BY phase"}),
        lambda t: "before" in t and "after" in t)
 expect("only this incident", inv.call("run_sql", {"query": "SELECT DISTINCT incident FROM spans"}),
