@@ -48,6 +48,8 @@ export default function CaseView({ data, refresh }: { data: Case; refresh: () =>
   const value = (r: any) => show(incident.signal, signalValue(incident.signal, r))
 
   return <main>
+    {inv.model === 'fake' && <p className="mb-4 rounded bg-amber-soft px-4 py-2">Pipeline test with a scripted model. The
+      experiments are real, the theories and the fix are not an AI result.</p>}
     <div className="flex flex-wrap items-end justify-between gap-6">
       <div><h1 className="text-3xl sm:text-4xl">{incident.id}: {signalName(incident.signal)}</h1>
         <p className="mt-2 text-lg"><span className="text-clear">{value(incident.before)}</span> before the deploy,{' '}

@@ -20,7 +20,7 @@ export default function Plate({ job, signal }: { job: Job; signal: Signal }) {
         : job.key.startsWith('screen') ? 'Quick screen' : job.key.startsWith('prove_joint') ? 'Both suspects together' : 'Controlled experiment'}</span>
       <span className="block text-sm text-quiet">
         {suspects.length > 0 && `Suspect ${suspects.map(short).join(' and ')}. `}
-        {job.plan?.control && `Control ${short(job.plan.control)}. `}
+        {job.plan?.control && conditions.includes('CONTROL') && `Control ${short(job.plan.control)}. `}
         {job.status === 'running' && `${job.runs.length} of ${conditions.length * reps} runs finished.`}
         {job.status === 'queued' && 'Waiting for the lab.'}
         {job.status === 'failed' && `Could not run: ${job.error}`}
