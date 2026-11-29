@@ -1,44 +1,52 @@
 @import 'tailwindcss';
 
-/* Stained-slide palette: crystal violet marks "failure present", everything else stays quiet. */
+/* Neutral page, one meaningful colour: violet marks "failure present". */
 :root {
-  --bench: #e9f0ee; --slide: #f8fbfa; --ink: #12343b; --quiet: #4d6a70; --rule: #c3d3d1;
-  --violet: #6b2fa0; --violet-soft: #e6dbf0; --clear: #0f7a67; --clear-soft: #d3ece5; --amber: #a85b00; --amber-soft: #fbe6c9;
-  color-scheme: light;
+  --page: #ffffff; --panel: #f6f7f8; --ink: #15181c; --quiet: #5a646e; --rule: #e2e5e8;
+  --violet: #5b3db5; --violet-soft: #ece7f8; --good: #17705a; --good-soft: #e0f1ec; --warn: #8f5200; --warn-soft: #fdf1dd;
+  --button: #15181c; --button-ink: #ffffff; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bench: #0c2127; --slide: #122d34; --ink: #e3efee; --quiet: #9fb9bb; --rule: #2a4a51;
-    --violet: #c79bf0; --violet-soft: #3a2752; --clear: #5fd3b8; --clear-soft: #14463f; --amber: #f3b25c; --amber-soft: #4b3517;
-    color-scheme: dark;
+    --page: #111315; --panel: #181b1e; --ink: #eceef0; --quiet: #9aa4ae; --rule: #2a2f34;
+    --violet: #b49cf2; --violet-soft: #2a2440; --good: #62cdb0; --good-soft: #16332c; --warn: #e6b261; --warn-soft: #362a15;
+    --button: #eceef0; --button-ink: #111315; color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bench: #0c2127; --slide: #122d34; --ink: #e3efee; --quiet: #9fb9bb; --rule: #2a4a51;
-  --violet: #c79bf0; --violet-soft: #3a2752; --clear: #5fd3b8; --clear-soft: #14463f; --amber: #f3b25c; --amber-soft: #4b3517;
-  color-scheme: dark;
+  --page: #111315; --panel: #181b1e; --ink: #eceef0; --quiet: #9aa4ae; --rule: #2a2f34;
+  --violet: #b49cf2; --violet-soft: #2a2440; --good: #62cdb0; --good-soft: #16332c; --warn: #e6b261; --warn-soft: #362a15;
+  --button: #eceef0; --button-ink: #111315; color-scheme: dark;
 }
 @theme inline {
-  --color-bench: var(--bench); --color-slide: var(--slide); --color-ink: var(--ink); --color-quiet: var(--quiet);
+  --color-page: var(--page); --color-panel: var(--panel); --color-ink: var(--ink); --color-quiet: var(--quiet);
   --color-rule: var(--rule); --color-violet: var(--violet); --color-violet-soft: var(--violet-soft);
-  --color-clear: var(--clear); --color-clear-soft: var(--clear-soft); --color-amber: var(--amber);
-  --color-amber-soft: var(--amber-soft);
-  --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --font-head: 'Familjen Grotesk Variable', system-ui, sans-serif;
+  --color-good: var(--good); --color-good-soft: var(--good-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
 }
-body { background: var(--bench); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; margin: 0; }
-h1, h2, h3 { font-family: var(--font-head); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
-:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 4px; }
-pre { font-size: 0.8rem; line-height: 1.45; overflow-x: auto; }
+body { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.55;
+  margin: 0; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.012em; text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 4px; }
+pre { font-size: 0.8rem; line-height: 1.5; overflow-x: auto; }
+button, summary { cursor: pointer; }
 
-/* The plate: one well per run. A stained well means the failure was present. */
-.well { width: 2.4rem; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--rule); background: var(--slide);
-  display: grid; place-items: center; position: relative; font-size: 0.75rem; }
-.well[data-state='present'] { background: var(--violet); border-color: var(--violet); color: var(--slide); }
-.well[data-state='absent'] { border-color: var(--clear); box-shadow: inset 0 0 0 4px var(--slide), inset 0 0 0 5px var(--clear-soft); color: var(--clear); }
-.well[data-state='invalid'] { border-style: dashed; border-color: var(--amber); color: var(--amber); }
-.well[data-odd='true'] { outline: 3px solid var(--amber); outline-offset: 2px; }
-.well[data-fresh='true'] { animation: stain 0.9s ease-out; }
-@keyframes stain { from { box-shadow: inset 0 0 0 1.2rem var(--slide); } to { box-shadow: inset 0 0 0 0 var(--slide); } }
-@media (max-width: 480px) { .well { width: 1.9rem; } }
+@layer components {
+  .btn { border-radius: 6px; padding: 0.4rem 0.9rem; font-weight: 500; font-size: 0.9rem; border: 1px solid var(--rule);
+    white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--panel); }
+  .btn:disabled { color: var(--quiet); cursor: default; }
+  .btn-main { background: var(--button); color: var(--button-ink); border-color: var(--button); }
+  .btn-main:hover:not(:disabled) { background: var(--button); opacity: 0.88; }
+  .field { border: 1px solid var(--rule); border-radius: 6px; background: var(--page); padding: 0.4rem 0.7rem; }
+}
+
+/* One mark per run. Filled means the failure was present. */
+.well { display: block; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1.5px solid var(--rule); }
+.well[data-state='present'] { background: var(--violet); border-color: var(--violet); }
+.well[data-state='absent'] { border-color: var(--good); }
+.well[data-state='invalid'] { border-style: dashed; border-color: var(--warn); }
+.well[data-odd='true'] { outline: 2px solid var(--warn); outline-offset: 2px; }
+.well[data-fresh='true'] { animation: arrive 0.5s ease-out; }
+@keyframes arrive { from { transform: scale(0.4); opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) { .well { animation: none !important; } }

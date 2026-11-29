@@ -15,8 +15,9 @@ AI result.*
 
 | What | Measured |
 |---|---|
-| M2 gate: 3 bad deploys, scripted suspects, full controlled experiment | 3 of 3 PROVEN, 60 of 60 runs as the rule requires (`results/m2_gate.jsonl`) |
+| M2 gate: 3 bad deploys, scripted suspects, full controlled experiment | 3 of 3 PROVEN, 60 of 60 runs as the rule requires (`results/m2_gate.jsonl`, run before the review fixes) |
 | First gate attempt, laptop busy | 1 fault tested, labelled UNKNOWN; the cause was host noise (`results/m2_gate_first_attempt_noisy_host.jsonl`) |
+| All 24 scenarios run once | 21 of 21 faults break their signal, 0 false breaches in 27 healthy runs (`results/calibration_check.txt`) |
 | Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |
 | Root-cause accuracy, wrong PROVEN, fix success for A, B, C | Not measured yet (needs a model key) |
 
