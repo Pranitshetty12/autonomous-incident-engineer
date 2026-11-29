@@ -40,12 +40,12 @@ def compose(tree: str, script: str, *, template: str, nonce: str = "", telemetry
     nets = {n: {"internal": True, "labels": {LABEL: "1"}} for n in ("inside", "edge")}
     services = {
         "db": _locked(
-            image=PG_IMAGE, user="999:999", cpus=2.0, mem_limit="800m", memswap_limit="800m", shm_size="64m",
-            tmpfs=["/pg:uid=999,gid=999,mode=700,size=560m",
+            image=PG_IMAGE, user="999:999", cpus=2.0, mem_limit="600m", memswap_limit="600m", shm_size="64m",
+            tmpfs=["/pg:uid=999,gid=999,mode=700,size=420m",
                    "/var/run/postgresql:uid=999,gid=999,size=1m", "/tmp:size=16m"],
             entrypoint=["sh", "-c", "cp -r /template /pg/data && rm -f /pg/data/postmaster.pid && chmod 700 /pg/data "
                         "&& exec postgres -D /pg/data -c fsync=off -c synchronous_commit=off -c full_page_writes=off "
-                        "-c shared_buffers=64MB -c max_wal_size=64MB -c min_wal_size=32MB -c wal_level=minimal -c max_wal_senders=0 -c maintenance_work_mem=96MB -c max_connections=80 -c jit=off "
+                        "-c shared_buffers=48MB -c max_wal_size=64MB -c min_wal_size=32MB -c wal_level=minimal -c max_wal_senders=0 -c maintenance_work_mem=48MB -c max_connections=80 -c jit=off "
                         "-c max_parallel_workers_per_gather=0 -c autovacuum=off -c listen_addresses='*'"],
             volumes=[_mount(f"{template}/data", "/template")]),
         "dbinit": _locked(**python, working_dir="/shop", environment=env, depends_on=["db"],
