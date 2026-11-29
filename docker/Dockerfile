@@ -25,7 +25,15 @@ CMD ["python", "-m", "aie.lab.worker"]
 FROM platform AS app
 COPY aie/*.py /app/aie/
 
+FROM node:24-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web ./
+RUN npm run build
+
 FROM platform AS api
+COPY --from=web /web/dist /app/web
 COPY aie/__init__.py aie/api.py aie/db.py aie/coordinator_modes.py /app/aie/
 COPY results /app/results
 CMD ["uvicorn", "aie.api:app", "--host", "0.0.0.0", "--port", "8300", "--log-level", "warning"]
