@@ -14,12 +14,17 @@ changes. Commit messages do not name the fault; a test looks for telling words.
 The held-out set is run once per system (`evals/run.py` refuses a second run) and nothing is tuned on it. Two held-out
 faults were adjusted for reproducibility before any model run; see DECISIONS.md.
 
-## Systems, all with the same model, tools and limits
+## Systems, all with the same model, telemetry and code tools
 - **A** one agent with telemetry, code and git tools. It states its own label.
 - **B** the same agent plus the lab. The label is the Judge's when the matching experiment ran; a bare claim of
   PROVEN is lowered to SUPPORTED.
 - **C** the full system: separate roles, lab, attacker.
 - Ablations: C without the lab, C without the Attacker.
+
+Same model, telemetry, code and git tools, per-case dollar limit and limit of 6 experiments. Not the same: A and B get
+one conversation of up to 30 turns and one fix. C has separate conversations with their own turn limits, up to
+two rounds of fixing with feedback, and the Attacker. So a better fix rate for C may come from the second
+attempt. The cost and time columns show what it spends for that.
 
 ## Measures
 Root cause is correct only if the set of named commits equals the true set. "Wrong PROVEN" is PROVEN with any other

@@ -1,6 +1,6 @@
 # Autonomous Incident Engineer
 
-> **Work in progress.** Built and tested: everything under "Works now". Not measured yet: how well a real model does.
+> **Work in progress.** Built and tested: everything under "Works now". The comparison with a real model is running and not finished.
 
 A system breaks. AI agents investigate, recreate the failure in a safe copy, test each suspected cause with controls,
 write a fix, try to break that fix, and prepare a pull request for human approval. A label of PROVEN comes from plain
@@ -15,18 +15,18 @@ AI result.*
 
 | What | Measured |
 |---|---|
-| M2 gate: 3 bad deploys, scripted suspects, full controlled experiment | 3 of 3 PROVEN, 60 of 60 runs as the rule requires (`results/m2_gate.jsonl`, run before the review fixes) |
-| First gate attempt, laptop busy | 1 fault tested, labelled UNKNOWN; the cause was host noise (`results/m2_gate_first_attempt_noisy_host.jsonl`) |
+| M2 gate: 4 bad deploys, one with two causes, scripted suspects, full controlled experiment | 4 of 4 PROVEN, 90 of 90 runs as the rule requires (`results/m2_gate.jsonl`, run before the sandbox was made smaller) |
+| Earlier gate attempts, kept | One UNKNOWN from host noise, one SUPPORTED because a race did not show in one run (`results/m2_gate_*_attempt_*.jsonl`) |
 | All 24 scenarios run once | 21 of 21 faults break their signal, 0 false breaches in 27 healthy runs (`results/calibration_check.txt`) |
 | Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |
-| Root-cause accuracy, wrong PROVEN, fix success for A, B, C | Not measured yet (needs a model key) |
+| Root-cause accuracy, wrong PROVEN, fix success for A, B, C | Not measured yet (running) |
 
 Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
 
 ## Limits
 - Author-made benchmark: one person, with Claude, wrote the shop, the faults and the system.
 - "Proven" means shown in this reproduction, not certain in production.
-- One laptop. A full experiment takes about 14 minutes because only one sandbox runs at a time.
+- One laptop. Only one sandbox runs at a time, so a full experiment takes about 15 minutes, and up to 40 when the fault makes every request hang.
 - Faults are bad deploys and config changes only. Retrieval is lexical. See [THREAT_MODEL](docs/THREAT_MODEL.md).
 
 ## Start
@@ -52,8 +52,8 @@ command again. Capture an incident, then press Investigate.
 - Evaluation harness that refuses scripted results and marks incomplete sets
 
 ## Planned
-- Run the evaluation with a real model and publish the tables
-- CI confirmed on GitHub, v0.1 and v1.0 tags, GIF of a real run
+- Finish the evaluation with a real model and publish the tables
+- v1.0 tag, GIF of a real run
 
 ## Docs
 [Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),
