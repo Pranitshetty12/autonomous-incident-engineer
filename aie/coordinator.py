@@ -101,7 +101,8 @@ class Coordinator:
     def suspects_problem(self, refs, limit=2):
         if not refs or len(refs) > limit:
             return f"name 1 to {limit} suspect commits"
-        return None if self.resolve(refs) else "a suspect is not a commit of this deploy; use ids from git_log"
+        return None if self.resolve(refs) else (
+            "a suspect is not a commit of this deploy; every entry must be only a commit id from git_log, no other words")
 
     # ---- experiments ----
     def seed(self, key) -> int:

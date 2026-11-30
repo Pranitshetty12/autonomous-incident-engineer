@@ -39,7 +39,8 @@ PROMPTS = {
 }
 
 S = {"type": "string"}
-IDS = {"type": "array", "items": S}
+IDS = {"type": "array", "items": S, "description":
+       "Commit ids only, 40 characters each, exactly as git_log prints them. No other words."}
 
 
 def obj(required, **properties):

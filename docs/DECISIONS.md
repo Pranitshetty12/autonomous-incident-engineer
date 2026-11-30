@@ -20,3 +20,12 @@
 10. **Gemini free tier.** The owner's choice. Daily quota pauses an investigation and it resumes later.
 11. **Schema fixes.** Sandboxes build a fresh database, so reverting a migration file works there. Production would
     need a new forward migration; the Fixer is told to prefer one, but the lab does not enforce it.
+
+## Pilot run and the one change it caused
+
+The first development incident (inc-3f9a) was run with all three systems and the fourth case had started. The
+single agent with the lab failed: it named the right commit, but wrote sentences in the list of causes, and the
+answer format never said that only commit ids belong there. Three answers were rejected and the case ended. That was
+a fault of the harness, not of the baseline, so the format now says it, for every system alike. The four pilot
+cases stay in the database marked `pilot` and are not scored. All development cases, including these, were queued
+again after the change.
