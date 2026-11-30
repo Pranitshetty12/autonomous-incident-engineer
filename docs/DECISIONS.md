@@ -38,3 +38,8 @@ again after the change.
 - A run on a busy host is invalid and is retried up to eight times with growing pauses. It is never counted.
 - The database was emptied once while the lab was finishing a job. Its result was written to a new capture job that
   had reused the number, so inc-81de looked captured and was not. It was captured again before any scored case on it.
+
+**2026-11-30, Docker outage during the evaluation.** Windows logged low virtual memory at 16:33 IST and the Docker
+engine stopped answering at about that time. It was force-restarted at about 18:32. Investigation 34 (inc-4d97, agent)
+was waiting on a lab job and resumed it afterwards. Its stored working time was left as recorded, so it includes
+about two hours of outage and must not be used for speed comparisons. No other finished case was running then.
