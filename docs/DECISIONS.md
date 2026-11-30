@@ -29,3 +29,10 @@ answer format never said that only commit ids belong there. Three answers were r
 a fault of the harness, not of the baseline, so the format now says it, for every system alike. The four pilot
 cases stay in the database marked `pilot` and are not scored. All development cases, including these, were queued
 again after the change.
+
+## Changes after the first gate
+
+- Every scenario's traffic has five bursts, because a race fault once failed to show in a BROKEN run.
+- The seed data and sandbox memory were made smaller after Docker ran out of memory on an 8 GB laptop. Scenarios were
+  calibrated again. The gate was not repeated afterwards.
+- A run on a busy host is invalid and is retried up to eight times with growing pauses. It is never counted.
