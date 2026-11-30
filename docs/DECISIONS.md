@@ -49,3 +49,10 @@ about two hours of outage and must not be used for speed comparisons. No other f
 used for speed comparisons. Both freezes coincide with Docker Desktop's `monitor.log` stopping near 1 MB while its
 dashboard polled every container and log rotation failed. That is a likely cause, not a proven one. The dashboard
 window is now kept closed.
+
+**2026-12-01, WSL hang.** Windows logged low memory at 00:26, 00:33 and 00:39 IST, the last lab run was stored at
+00:28, and WSL then hung until Windows was restarted at 01:47. Docker's data file was copied first and no result was
+lost. Investigation 74 (inc-d4a1, agent_lab) resumed. Its experiment spans the hang, and its working time must not be
+used for speed comparisons. The Docker engine changed from 29.1.2 to 29.10.1 at this restart, so later cases ran on a
+newer engine. The laptop has 8 GB of RAM, so low memory is now the main suspected cause of all the freezes, rather
+than Docker's logging alone.
