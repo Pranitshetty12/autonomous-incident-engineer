@@ -43,3 +43,9 @@ again after the change.
 engine stopped answering at about that time. It was force-restarted at about 18:32. Investigation 34 (inc-4d97, agent)
 was waiting on a lab job and resumed it afterwards. Its stored working time was left as recorded, so it includes
 about two hours of outage and must not be used for speed comparisons. No other finished case was running then.
+
+**2026-11-30, second Docker freeze.** Docker stopped answering at about 19:30 IST and was force-restarted at about
+19:52. Investigation 36 (inc-4d97, full) resumed, and its stored working time includes the freeze, so it must not be
+used for speed comparisons. Both freezes coincide with Docker Desktop's `monitor.log` stopping near 1 MB while its
+dashboard polled every container and log rotation failed. That is a likely cause, not a proven one. The dashboard
+window is now kept closed.
