@@ -65,5 +65,5 @@ command again. Capture an incident, then press Investigate.
 pip install -r docker/platform.txt -r docker/shop.txt -r docker/test.txt
 pytest                         # database tests need AIE_TEST_DATABASE_URL
 ```
-CI also builds the images and runs isolation probes inside a real sandbox. `tests/live_mcp_probe.py` makes 33 checks
+CI also builds the images and runs isolation probes inside a real sandbox. `tests/live_mcp_probe.py` makes 32 checks
 against the running MCP server.
