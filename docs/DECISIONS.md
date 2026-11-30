@@ -36,3 +36,5 @@ again after the change.
 - The seed data and sandbox memory were made smaller after Docker ran out of memory on an 8 GB laptop. Scenarios were
   calibrated again. The gate was not repeated afterwards.
 - A run on a busy host is invalid and is retried up to eight times with growing pauses. It is never counted.
+- The database was emptied once while the lab was finishing a job. Its result was written to a new capture job that
+  had reused the number, so inc-81de looked captured and was not. It was captured again before any scored case on it.

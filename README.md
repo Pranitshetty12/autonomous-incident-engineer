@@ -6,10 +6,10 @@ A system breaks. AI agents investigate, recreate the failure in a safe copy, tes
 write a fix, try to break that fix, and prepare a pull request for human approval. A label of PROVEN comes from plain
 code after 20 controlled runs, never from a model.
 
-![Case page](docs/case.jpg)
+![A real case, start to fix](docs/real_case.gif)
 
-*Screenshot of a pipeline test: the experiments are real, the theories come from a scripted test model and are not an
-AI result.*
+*A real case with `gemini-3.5-flash-lite` (pilot, development incident inc-3f9a, not part of the scored results). The
+first fix was refused by the lab, the second one held.*
 
 ## Results
 
@@ -53,7 +53,7 @@ command again. Capture an incident, then press Investigate.
 
 ## Planned
 - Finish the evaluation with a real model and publish the tables
-- v1.0 tag, GIF of a real run
+- v1.0 tag
 
 ## Docs
 [Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),
