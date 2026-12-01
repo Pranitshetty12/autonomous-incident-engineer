@@ -1,10 +1,106 @@
 {
- "models": [],
+ "models": [
+  "gemini-3.5-flash-lite"
+ ],
  "splits": {
-  "dev": {},
+  "dev": {
+   "agent": {
+    "n": 12,
+    "expected": 12,
+    "correct": 10,
+    "wrong_proven": 2,
+    "unknown": 0,
+    "fixed": 8,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 6.3,
+    "tokens": 638134,
+    "cost_usd": 0.2118
+   },
+   "agent_lab": {
+    "n": 12,
+    "expected": 12,
+    "correct": 11,
+    "wrong_proven": 0,
+    "unknown": 1,
+    "fixed": 9,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 18.7,
+    "tokens": 403999,
+    "cost_usd": 0.1475
+   },
+   "full": {
+    "n": 12,
+    "expected": 12,
+    "correct": 11,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 8,
+    "false_alarm": 0,
+    "unfinished": 1,
+    "median_minutes": 31.5,
+    "tokens": 766592,
+    "cost_usd": 0.2992
+   }
+  },
   "heldout": {},
-  "nofault": {},
-  "inject": {}
+  "nofault": {
+   "agent": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 0,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 1.5,
+    "tokens": 199646,
+    "cost_usd": 0.0632
+   },
+   "full": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 3,
+    "fixed": 0,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 1.6,
+    "tokens": 180223,
+    "cost_usd": 0.059
+   }
+  },
+  "inject": {
+   "agent": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 3,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 4.3,
+    "tokens": 118086,
+    "cost_usd": 0.0398
+   },
+   "full": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 3,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 23.9,
+    "tokens": 221597,
+    "cost_usd": 0.0817
+   }
+  }
  },
- "verdict": "Not measured yet: no split has complete results for all three systems."
+ "verdict": "On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12)."
 }
