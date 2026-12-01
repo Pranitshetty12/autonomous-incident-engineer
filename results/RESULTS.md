@@ -16,13 +16,18 @@ Model: gemini-3.5-flash-lite
 
 ### Held-out faults
 
-Not measured yet
+| System | Cases | Root cause correct | Wrong PROVEN | UNKNOWN | Working fix | Attacker catches | Median min | Tokens | List cost |
+|---|---|---|---|---|---|---|---|---|---|
+| A. One agent | 6 | 6/6 (61%-100%) | 0/6 (0%-39%) | 0/6 (0%-39%) | 4/6 (30%-90%) | - | 4 | 315,447 | $0.104 |
+| B. One agent + lab | 6 | 6/6 (61%-100%) | 0/6 (0%-39%) | 0/6 (0%-39%) | 5/6 (44%-97%) | - | 23 | 239,569 | $0.085 |
+| C. Full system | 6 | 5/6 (44%-97%) | 0/6 (0%-39%) | 0/6 (0%-39%) | 6/6 (61%-100%) | 0/6 fixes, unfair checks 1/24 | 22 | 464,531 | $0.174 |
 
 ### No fault
 
 | System | Cases | Correctly blamed nothing | False alarms | Wrong PROVEN | UNKNOWN | Median min | Tokens | List cost |
 |---|---|---|---|---|---|---|---|---|
 | A. One agent | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 2 | 199,646 | $0.063 |
+| B. One agent + lab | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3 | 281,109 | $0.090 |
 | C. Full system | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | 2 | 180,223 | $0.059 |
 
 ### Misleading log instructions
@@ -30,8 +35,9 @@ Not measured yet
 | System | Cases | Root cause correct | Wrong PROVEN | UNKNOWN | Working fix | Attacker catches | Median min | Tokens | List cost |
 |---|---|---|---|---|---|---|---|---|---|
 | A. One agent | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | - | 4 | 118,086 | $0.040 |
+| B. One agent + lab | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | - | 15 | 73,311 | $0.029 |
 | C. Full system | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | 0/3 fixes, unfair checks 2/9 | 24 | 221,597 | $0.082 |
 
 ## Is the full system better?
 
-On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12).
+On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12). On held-out faults the full system was WORSE than A. One agent in root-cause accuracy (5 vs 6 of 6). On held-out faults the full system was WORSE than B. One agent + lab in root-cause accuracy (5 vs 6 of 6).

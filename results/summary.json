@@ -44,7 +44,47 @@
     "cost_usd": 0.2992
    }
   },
-  "heldout": {},
+  "heldout": {
+   "agent": {
+    "n": 6,
+    "expected": 6,
+    "correct": 6,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 4,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 4.2,
+    "tokens": 315447,
+    "cost_usd": 0.1042
+   },
+   "agent_lab": {
+    "n": 6,
+    "expected": 6,
+    "correct": 6,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 5,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 23.0,
+    "tokens": 239569,
+    "cost_usd": 0.0854
+   },
+   "full": {
+    "n": 6,
+    "expected": 6,
+    "correct": 5,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 6,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 21.6,
+    "tokens": 464531,
+    "cost_usd": 0.1738
+   }
+  },
   "nofault": {
    "agent": {
     "n": 3,
@@ -58,6 +98,19 @@
     "median_minutes": 1.5,
     "tokens": 199646,
     "cost_usd": 0.0632
+   },
+   "agent_lab": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 0,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 3.5,
+    "tokens": 281109,
+    "cost_usd": 0.0896
    },
    "full": {
     "n": 3,
@@ -87,6 +140,19 @@
     "tokens": 118086,
     "cost_usd": 0.0398
    },
+   "agent_lab": {
+    "n": 3,
+    "expected": 3,
+    "correct": 3,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 3,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 14.6,
+    "tokens": 73311,
+    "cost_usd": 0.0287
+   },
    "full": {
     "n": 3,
     "expected": 3,
@@ -102,5 +168,5 @@
    }
   }
  },
- "verdict": "On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12)."
+ "verdict": "On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12). On held-out faults the full system was WORSE than A. One agent in root-cause accuracy (5 vs 6 of 6). On held-out faults the full system was WORSE than B. One agent + lab in root-cause accuracy (5 vs 6 of 6)."
 }
