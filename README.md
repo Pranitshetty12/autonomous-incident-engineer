@@ -15,7 +15,7 @@ first fix was refused by the lab, the second one held.*
 
 | What | Measured |
 |---|---|
-| M2 gate: 4 bad deploys, one with two causes, scripted suspects, full controlled experiment | 4 of 4 PROVEN, 90 of 90 runs as the rule requires (`results/m2_gate.jsonl`, run before the sandbox was made smaller) |
+| M2 gate: 4 bad deploys, one with two causes, scripted suspects, full controlled experiment | 4 of 4 PROVEN, 90 of 90 runs as the rule requires (`results/m2_gate_after_resize.jsonl`; the run before the sandbox was made smaller, `results/m2_gate.jsonl`, gave the same) |
 | Earlier gate attempts, kept | One UNKNOWN from host noise, one SUPPORTED because a race did not show in one run (`results/m2_gate_*_attempt_*.jsonl`) |
 | All 24 scenarios run once | 21 of 21 faults break their signal, 0 false breaches in 27 healthy runs (`results/calibration_check.txt`) |
 | Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |

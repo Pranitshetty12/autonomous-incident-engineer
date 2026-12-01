@@ -34,7 +34,7 @@ again after the change.
 
 - Every scenario's traffic has five bursts, because a race fault once failed to show in a BROKEN run.
 - The seed data and sandbox memory were made smaller after Docker ran out of memory on an 8 GB laptop. Scenarios were
-  calibrated again. The gate was not repeated afterwards.
+  calibrated again. The gate was repeated on 2026-12-01 and gave 4 of 4 PROVEN again.
 - A run on a busy host is invalid and is retried up to eight times with growing pauses. It is never counted.
 - The database was emptied once while the lab was finishing a job. Its result was written to a new capture job that
   had reused the number, so inc-81de looked captured and was not. It was captured again before any scored case on it.
@@ -56,3 +56,7 @@ lost. Investigation 74 (inc-d4a1, agent_lab) resumed. Its experiment spans the h
 used for speed comparisons. The Docker engine changed from 29.1.2 to 29.10.1 at this restart, so later cases ran on a
 newer engine. The laptop has 8 GB of RAM, so low memory is now the main suspected cause of all the freezes, rather
 than Docker's logging alone.
+
+**2026-12-01, daily quota and held-out.** Gemini's free daily quota ran out early on 2026-12-01 and six cases paused.
+They resume; they are not rerun. The development set was scored first and nothing was tuned from it. The held-out set
+was then queued once (18 cases) with the code unchanged since the evaluation began, apart from documentation and results.

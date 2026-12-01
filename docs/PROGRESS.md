@@ -1,11 +1,13 @@
 # Progress
 
-Last updated 2026-11-30, 07:45.
+Last updated 2026-12-01, 06:20.
 
 ## Done and tested
 - M1 shop, seeded traffic, telemetry.
 - M2 gate: 4 of 4 PROVEN, 90 of 90 runs, including the two-cause case (`results/m2_gate.jsonl`). Two earlier attempts
   are kept beside it: one on a noisy host, one where a race did not show in one run.
+- The gate was repeated on 2026-12-01 after the sandbox was made smaller and on Docker engine 29.10.1: 4 of 4 PROVEN,
+  90 of 90 runs, no retries (`results/m2_gate_after_resize.jsonl`).
 - M3 to M5: MCP tools, retrieval, agents, coordinator, judge, fixer, attacker, approval.
 - First real incident with `gemini-3.5-flash-lite` (pilot, inc-3f9a, full system): right commit, PROVEN, first fix
   rejected, second fix verified 5 of 5, no attacker check broke it, one check discarded as unfair.
@@ -20,5 +22,6 @@ Last updated 2026-11-30, 07:45.
 ## Not done
 - Every comparison of the systems is "Not measured yet".
 - nofault, inject and heldout are not queued. Held-out runs once, after development is settled.
-- The M2 gate and the kill-and-resume test were not repeated after the sandbox was made smaller.
+- The scripted kill-and-resume test was not repeated after the sandbox was made smaller. Three real cases did resume
+  after Docker was force-killed or WSL hung (investigations 34, 36 and 74).
 - Result tables, GIF, final README, second read-only review, v1.0.
