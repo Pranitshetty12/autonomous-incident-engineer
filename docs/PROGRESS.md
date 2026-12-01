@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-01, 20:58.
+Last updated 2026-12-01, 23:05.
 
 ## Done and tested
 - M1 shop, seeded traffic, telemetry.
@@ -14,12 +14,13 @@ Last updated 2026-12-01, 20:58.
 - Suite 184 passed and real sandbox tests 4 passed on 2026-11-30, after the sandbox was made smaller. CI passes.
 - M6 dashboard. M7 harness: queue, export, tables. One read-only review, 15 findings fixed.
 - Private repository pushed, v0.1 tagged.
-- Hostile MCP probe on the live local stack: 32 of 32 checks passed on 2026-12-01 at 06:19.
+- Hostile MCP probe on the live local stack: 32 of 32 checks passed on 2026-12-01 at 06:19, and again at
+  23:03 with the stricter role check from the second review.
 - All 72 cases ended (71 done, 1 failed) and are scored in `results/RESULTS.md`. The held-out set was run once.
 - Second read-only review: 15 findings, fixed or documented (DECISIONS.md).
 
 ## Running
-- Lab ablation, 12 development cases. Until it finishes its row is marked incomplete.
+- Lab ablation, 12 development cases: 5 done, 7 waiting for the daily model quota. Until it finishes its row is marked incomplete.
 
 ## Not done
 - The Attacker ablation was cut.
