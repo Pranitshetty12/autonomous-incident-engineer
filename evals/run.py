@@ -17,6 +17,7 @@ from shopgen.generate import build
 from shopgen.scenarios import BY_ID, SCENARIOS
 
 RAW = Path("/app/results/raw")
+EVIDENCE = Path("/app/results/evidence")
 TOTAL_LIMIT = 5.0
 # Rough per-case guesses (calls, tokens, lab minutes) used only for the estimate before any run.
 GUESS = {"agent": (9, 60_000, 4), "agent_lab": (12, 110_000, 25), "full": (20, 150_000, 30),
@@ -35,9 +36,22 @@ def estimate(modes=("agent", "agent_lab", "full")):
     print(f"Total about ${total:.2f} at list price ($0 on the free tier). Hard limit ${TOTAL_LIMIT}.")
 
 
+def read(file: Path) -> list[dict]:
+    return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
+
+
+def check_unchanged(old: list[dict], new: list[dict]):
+    """A published result may never disappear or change."""
+    if any(row not in new for row in old):
+        raise SystemExit("refused: this would remove or change a published result")
+
+
 def queue(split, modes):
     if split not in SPLITS or any(m not in MODES for m in modes):
         raise SystemExit("unknown split or mode")
+    # The published file counts too, so an emptied database or a fresh clone does not reopen the set.
+    if split == "heldout" and {r["mode"] for r in read(RAW / "heldout.jsonl")} & set(modes):
+        raise SystemExit("the held-out set was already run in this mode; it runs once")
     with db.connect() as c, c.transaction():  # all or nothing, so a set can never be half queued
         for s in [s for s in SCENARIOS if s.split == split]:
             old = c.execute("SELECT mode FROM investigations WHERE incident_id = %s AND batch = 'eval'",
@@ -60,7 +74,13 @@ def export():
         rows = c.execute(
             "SELECT * FROM investigations WHERE status IN ('done', 'stopped', 'failed') AND batch = 'eval' "
             "AND model IS DISTINCT FROM 'fake' AND model IS NOT NULL ORDER BY id").fetchall()
+        evidence = {r["id"]: c.execute(
+            "SELECT j.key, j.kind, j.status, j.request, j.output, j.error, COALESCE((SELECT jsonb_agg(jsonb_build_object("
+            "'condition', condition, 'rep', rep, 'present', present, 'value', value, 'attempts', attempts, 'tree', tree) "
+            "ORDER BY created_at) FROM runs WHERE job_id = j.id), '[]') AS runs FROM jobs j "
+            "WHERE j.investigation_id = %s ORDER BY j.id", (r["id"],)).fetchall() for r in rows}
     out = {split: [] for split in SPLITS}
+    lab = {split: [] for split in SPLITS}
     for r in rows:
         s = BY_ID[r["incident_id"]]
         truth = build(s, Path("/tmp/truth") / s.id)["causes"]
@@ -70,8 +90,13 @@ def export():
             "tokens_out": r["tokens_out"], "cost_usd": float(r["cost_usd"]), "llm_calls": r["llm_calls"],
             "seconds": r["active_seconds"],  # working time, without pauses for quota
             "finished_at": r["finished_at"].isoformat()})
+        lab[s.split] += [{"incident": s.id, "mode": r["mode"], **job} for job in evidence[r["id"]]]
+    for split, items in out.items():  # check every file before writing any
+        check_unchanged(read(RAW / f"{split}.jsonl"), json.loads(json.dumps(items)))
+    EVIDENCE.mkdir(exist_ok=True)
     for split, items in out.items():
         if items:
+            (EVIDENCE / f"{split}.jsonl").write_text("".join(json.dumps(i) + "\n" for i in lab[split]))
             (RAW / f"{split}.jsonl").write_text("".join(json.dumps(i) + "\n" for i in items))
     print({k: len(v) for k, v in out.items()}, datetime.now(UTC).isoformat())
 

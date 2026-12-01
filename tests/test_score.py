@@ -76,3 +76,31 @@ def test_worse_is_said_plainly():
 def test_wilson():
     low, high = score.wilson(5, 6)
     assert low == pytest.approx(0.4365, abs=1e-4) and high == pytest.approx(0.9699, abs=1e-4)
+
+
+def test_same_fix_with_opposite_verdicts_is_reported():
+    rows = [row("inc-1", mode="agent", fix={"tree": "t1", "ready": True}),
+            row("inc-1", mode="full", fix={"tree": "t1", "ready": False}),
+            row("inc-1", mode="agent_lab", fix={"tree": "t2", "ready": False})]
+    assert score.contradictions(rows) == [{"incident": "inc-1", "tree": "t1", "accepted": ["agent"], "refused": ["full"]}]
+
+
+def test_checks_that_never_ran_are_not_counted():
+    assert score.judge_row(row("x", fix={"checks": 4, "attacked": False}))["checks"] == 0
+    assert score.judge_row(row("x", fix={"checks": 4, "attacked": True}))["checks"] == 4
+
+
+def test_published_results_cannot_change_or_vanish():
+    from evals.run import check_unchanged
+    check_unchanged([row("inc-1")], [row("inc-1"), row("inc-2")])
+    for new in ([], [row("inc-1", label="UNKNOWN")]):
+        with pytest.raises(SystemExit):
+            check_unchanged([row("inc-1")], new)
+
+
+def test_heldout_stays_closed_when_the_database_is_empty(tmp_path, monkeypatch):
+    from evals import run
+    (tmp_path / "heldout.jsonl").write_text(json.dumps(row("inc-1", mode="full", split="heldout")) + "\n")
+    monkeypatch.setattr(run, "RAW", tmp_path)
+    with pytest.raises(SystemExit, match="runs once"):
+        run.queue("heldout", ["full"])

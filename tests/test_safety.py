@@ -56,6 +56,7 @@ def test_answers_are_only_in_the_lab_image():
         copies = [x for x in part.splitlines() if x.startswith("COPY")]
         if name != "lab":
             assert not any("shopgen" in c or "COPY . " in c for c in copies), name
+            assert all(c == "COPY results/summary.json /app/results/" for c in copies if "results" in c), name
 
 
 def test_tokens_cannot_be_forged_or_changed():

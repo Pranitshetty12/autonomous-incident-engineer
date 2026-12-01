@@ -42,6 +42,19 @@
     "median_minutes": 31.5,
     "tokens": 766592,
     "cost_usd": 0.2992
+   },
+   "full_no_lab": {
+    "n": 2,
+    "expected": 12,
+    "correct": 1,
+    "wrong_proven": 0,
+    "unknown": 0,
+    "fixed": 1,
+    "false_alarm": 0,
+    "unfinished": 0,
+    "median_minutes": 7.1,
+    "tokens": 216441,
+    "cost_usd": 0.0875
    }
   },
   "heldout": {
@@ -168,5 +181,62 @@
    }
   }
  },
+ "all_faults": {
+  "agent": {
+   "correct": 19,
+   "proven": 21,
+   "wrong_proven": 2,
+   "fixed": 15,
+   "n": 21
+  },
+  "agent_lab": {
+   "correct": 20,
+   "proven": 17,
+   "wrong_proven": 0,
+   "fixed": 17,
+   "n": 21
+  },
+  "full": {
+   "correct": 19,
+   "proven": 20,
+   "wrong_proven": 0,
+   "fixed": 17,
+   "n": 21
+  }
+ },
+ "contradictions": [
+  {
+   "incident": "inc-2ea6",
+   "tree": "204295a5",
+   "accepted": [
+    "agent_lab",
+    "full"
+   ],
+   "refused": [
+    "agent"
+   ]
+  },
+  {
+   "incident": "inc-a8e0",
+   "tree": "380e3b9b",
+   "accepted": [
+    "agent_lab"
+   ],
+   "refused": [
+    "agent",
+    "full"
+   ]
+  },
+  {
+   "incident": "inc-c02b",
+   "tree": "1941a21b",
+   "accepted": [
+    "agent"
+   ],
+   "refused": [
+    "agent_lab"
+   ]
+  }
+ ],
  "verdict": "On development faults the full system was better than A. One agent in root-cause accuracy (11 vs 10 of 12). On development faults the full system was equal to B. One agent + lab in root-cause accuracy (11 vs 11 of 12). On held-out faults the full system was WORSE than A. One agent in root-cause accuracy (5 vs 6 of 6). On held-out faults the full system was WORSE than B. One agent + lab in root-cause accuracy (5 vs 6 of 6)."
 }

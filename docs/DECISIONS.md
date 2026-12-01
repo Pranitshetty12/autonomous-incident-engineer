@@ -68,3 +68,10 @@ comparisons.
 
 **2026-12-01, lab ablation.** After all 72 cases had ended and been exported, C without the lab was queued on the
 development set only, with the same images. The Attacker ablation was cut, as the plan allows.
+
+**2026-12-01, second review.** A read-only reviewer reported 15 findings after the results were in. No score was
+changed or rerun. One printed number was corrected: attacker checks that were written but never ran are no longer
+in the denominator (5 of 65 unfair, not 5 of 77). The tables now also list identical fixes with opposite verdicts. The
+api image used to contain `results/raw` with the true causes. No agent could reach it, but it contradicted the
+documents, so only the totals are copied now. The noisy fix check was left as it is, because changing it after seeing
+the results would be tuning.

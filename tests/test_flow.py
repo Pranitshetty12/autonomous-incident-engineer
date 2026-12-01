@@ -126,7 +126,7 @@ def test_total_spend_limit(conn, monkeypatch):
 
 
 def test_injected_text_cannot_widen_permissions(conn, monkeypatch):
-    """The model obeys the injected log line; the server side still refuses."""
+    """The model obeys the injected log line; the coordinator refuses. live_mcp_probe.py tests the server."""
     Lab(conn).install(monkeypatch)
     inv, seen = start(conn), []
 

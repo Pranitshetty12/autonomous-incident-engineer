@@ -21,9 +21,11 @@ flowchart LR
 | coordinator | yes | no | only through mcp | not in image | yes, for the model |
 | mcp | no | no | one incident, SELECT only | not in image | no |
 | lab | no | yes | writes | yes, needs them to build scenarios | no |
-| api | no | no | no | not in image | no |
+| api | no | no | no | only totals, `summary.json` | reachable, not used |
 
-`tests/test_safety.py` checks this table against `docker-compose.yml` and the Dockerfile.
+`tests/test_safety.py` checks the keys, the socket, the images and the network of lab and mcp. It does not check the
+network of api. The coordinator's process holds the signing key, from which the ClickHouse passwords are derived, so "only
+through mcp" describes its code, not a hard barrier.
 
 ## One incident
 1. **Capture** (`aie/lab/worker.py: capture`). The lab builds the scenario's git repository, runs the recorded
@@ -44,8 +46,9 @@ this for every commit of every scenario. The database is a copy of one seeded te
 recorded script per incident, and repetitions are shuffled inside blocks with a stored seed so slow drift on the
 host touches each condition alike.
 
-A run that is unhealthy, times out or ran on a busy host is *invalid*: it is repeated up to three times, never
-counted as absence, and one invalid run is enough to prevent PROVEN.
+A run that is unhealthy, times out or ran on a busy host is *invalid*. It is tried again, up to eight attempts in all and
+at most three that failed for another reason than a busy host. It is never counted as absence, and one run that is still
+invalid after that is enough to prevent PROVEN.
 
 ## Crash resume
 Steps, model turns, tool results, jobs and single runs are each stored when they finish. After a crash the

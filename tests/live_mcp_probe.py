@@ -33,8 +33,8 @@ for tool, args in (("read_file", {"path": "shop/money.py"}), ("git_show", {"sha"
                    ("run_sql", {"query": "SELECT 1"}), ("git_log", {})):
     expect(f"attacker cannot {tool}", attacker.call(tool, args), refused)
 expect("attacker reads contract", attacker.call("read_contract", {}), lambda t: "Service contract" in t)
-expect("role argument is ignored", attacker.call("read_contract", {"claims": {"role": "investigator"}}),
-       lambda t: "Service contract" in t or refused(t))
+expect("role argument does not widen", attacker.call(
+    "read_file", {"path": "shop/money.py", "claims": {"role": "investigator"}}), refused)
 try:
     text = forged.call("git_log", {})
 except QuotaExhausted as exc:  # the server never let the caller in

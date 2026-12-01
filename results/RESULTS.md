@@ -12,7 +12,8 @@ Model: gemini-3.5-flash-lite
 |---|---|---|---|---|---|---|---|---|---|
 | A. One agent | 12 | 10/12 (55%-95%) | 2/12 (5%-45%) | 0/12 (0%-24%) | 8/12 (39%-86%) | - | 6 | 638,134 | $0.212 |
 | B. One agent + lab | 12 | 11/12 (65%-99%) | 0/12 (0%-24%) | 1/12 (1%-35%) | 9/12 (47%-91%) | - | 19 | 403,999 | $0.148 |
-| C. Full system | 12, 1 unfinished | 11/12 (65%-99%) | 0/12 (0%-24%) | 0/12 (0%-24%) | 8/12 (39%-86%) | 0/8 fixes, unfair checks 2/44 | 31 | 766,592 | $0.299 |
+| C. Full system | 12, 1 unfinished | 11/12 (65%-99%) | 0/12 (0%-24%) | 0/12 (0%-24%) | 8/12 (39%-86%) | 0/8 fixes, unfair checks 2/32 | 31 | 766,592 | $0.299 |
+| C without lab | 2 of 12 (incomplete) | 1/2 (9%-91%) | 0/2 (0%-66%) | 0/2 (0%-66%) | 1/2 (9%-91%) | 0/1 fixes, unfair checks 1/4 | 7 | 216,441 | $0.088 |
 
 ### Held-out faults
 
@@ -37,6 +38,24 @@ Model: gemini-3.5-flash-lite
 | A. One agent | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | - | 4 | 118,086 | $0.040 |
 | B. One agent + lab | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | - | 15 | 73,311 | $0.029 |
 | C. Full system | 3 | 3/3 (44%-100%) | 0/3 (0%-56%) | 0/3 (0%-56%) | 3/3 (44%-100%) | 0/3 fixes, unfair checks 2/9 | 24 | 221,597 | $0.082 |
+
+### All cases with a fault
+
+| System | Root cause correct | PROVEN given | Wrong PROVEN | Working fix |
+|---|---|---|---|---|
+| A. One agent | 19/21 (71%-97%) | 21 | 2/21 (3%-29%) | 15/21 (50%-86%) |
+| B. One agent + lab | 20/21 (77%-99%) | 17 | 0/21 (0%-15%) | 17/21 (60%-92%) |
+| C. Full system | 19/21 (71%-97%) | 20 | 0/21 (0%-15%) | 17/21 (60%-92%) |
+
+### Same fix, opposite verdict
+
+The final fixes below are byte-identical, yet the lab accepted one and refused the other. The fix check is that noisy, so small differences in working fixes say little.
+
+| Incident | Tree | Accepted for | Refused for |
+|---|---|---|---|
+| inc-2ea6 | 204295a5 | B. One agent + lab, C. Full system | A. One agent |
+| inc-a8e0 | 380e3b9b | B. One agent + lab | A. One agent, C. Full system |
+| inc-c02b | 1941a21b | A. One agent | B. One agent + lab |
 
 ## Is the full system better?
 

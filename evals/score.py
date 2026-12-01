@@ -52,7 +52,9 @@ def judge_row(row: dict) -> dict:
     fix = out.get("fix") or {}
     return {"correct": finished and causes == truth, "unfinished": not finished, "wrong_proven": out.get("label") == "PROVEN" and causes != truth,
             "unknown": unknown, "fixed": bool(fix.get("ready")), "caught": fix.get("caught_total", 0),
-            "attacked": bool(fix.get("attacked")), "checks": fix.get("checks", 0),
+            "attacked": bool(fix.get("attacked")), "proven": out.get("label") == "PROVEN",
+            # Checks that were written but never ran are not counted.
+            "checks": fix.get("checks", 0) if fix.get("attacked") else 0,
             "unfair": fix.get("unfair_checks", 0), "false_alarm": not truth and bool(causes)}
 
 
@@ -95,6 +97,38 @@ def table(rows: list[dict], split: str) -> tuple[list[str], dict]:
     return lines + [""], data
 
 
+def overall(rows: list[dict]) -> tuple[list[str], dict]:
+    """All cases with a fault, for systems that ran every one of them."""
+    splits = ("dev", "heldout", "inject")
+    total = sum(SPLITS[s][1] for s in splits)
+    lines = ["### All cases with a fault", ""]
+    data = {}
+    for mode in MODES:
+        s = [judge_row(r) for r in rows if r["mode"] == mode and r["split"] in splits]
+        if len(s) == total:
+            data[mode] = {k: sum(x[k] for x in s) for k in ("correct", "proven", "wrong_proven", "fixed")}
+            data[mode]["n"] = total
+    if not data:
+        return lines + ["Not measured yet", ""], data
+    lines += ["| System | Root cause correct | PROVEN given | Wrong PROVEN | Working fix |", "|---|---|---|---|---|"]
+    for mode, d in data.items():
+        lines.append(f"| {MODES[mode]} | {rate(d['correct'], total)} | {d['proven']} | "
+                     f"{rate(d['wrong_proven'], total)} | {rate(d['fixed'], total)} |")
+    return lines + [""], data
+
+
+def contradictions(rows: list[dict]) -> list[dict]:
+    """Byte-identical final fixes that the lab accepted for one system and refused for another."""
+    seen = {}
+    for r in rows:
+        fix = (r["outcome"] or {}).get("fix") or {}
+        if fix.get("tree"):
+            seen.setdefault((r["incident"], fix["tree"]), {})[r["mode"]] = bool(fix.get("ready"))
+    return [{"incident": i, "tree": t[:8], "accepted": sorted(m for m, ok in v.items() if ok),
+             "refused": sorted(m for m, ok in v.items() if not ok)}
+            for (i, t), v in sorted(seen.items()) if len(set(v.values())) > 1]
+
+
 def verdict(summary: dict) -> str:
     """Say plainly whether the full system was better. Only compares complete, equal-sized sets."""
     out = []
@@ -123,9 +157,22 @@ def main(root=ROOT):
     for split in SPLITS:
         text, summary[split] = table(rows, split)
         lines += text
-    lines += ["## Is the full system better?", "", verdict(summary), ""]
+    text, totals = overall(rows)
+    lines += text
+    odd = contradictions(rows)
+    lines += ["### Same fix, opposite verdict", ""]
+    if odd:
+        lines += ["The final fixes below are byte-identical, yet the lab accepted one and refused the other. The fix check "
+                  "is that noisy, so small differences in working fixes say little.", "",
+                  "| Incident | Tree | Accepted for | Refused for |", "|---|---|---|---|"]
+        lines += [f"| {o['incident']} | {o['tree']} | {', '.join(MODES[m] for m in o['accepted'])} | "
+                  f"{', '.join(MODES[m] for m in o['refused'])} |" for o in odd]
+    else:
+        lines += ["None found."]
+    lines += ["", "## Is the full system better?", "", verdict(summary), ""]
     (root / "RESULTS.md").write_text("\n".join(lines))
-    (root / "summary.json").write_text(json.dumps({"models": models, "splits": summary, "verdict": verdict(summary)},
+    (root / "summary.json").write_text(json.dumps({"models": models, "splits": summary, "all_faults": totals,
+                                                   "contradictions": odd, "verdict": verdict(summary)},
                                                   indent=1))
 
 

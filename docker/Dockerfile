@@ -37,7 +37,8 @@ RUN npm run build
 FROM platform AS api
 COPY --from=web /web/dist /app/web
 COPY aie/__init__.py aie/api.py aie/db.py aie/coordinator_modes.py /app/aie/
-COPY results /app/results
+# Only the totals. results/raw names the true causes.
+COPY results/summary.json /app/results/
 CMD ["uvicorn", "aie.api:app", "--host", "0.0.0.0", "--port", "8300", "--log-level", "warning"]
 
 FROM platform AS test

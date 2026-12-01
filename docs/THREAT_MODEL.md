@@ -11,7 +11,7 @@ escape from Docker.
 | Log text tells the model to change role or tools | Role and incident come from a signed token the model never sees; every call is checked on the server | `tests/live_mcp_probe.py`, `test_flow.py: test_injected_text_cannot_widen_permissions` |
 | Destructive or cross-incident SQL | Per-incident ClickHouse user: readonly=1, SELECT on two tables, row policy | `tests/live_mcp_probe.py` (11 hostile queries) |
 | Path or git argument tricks | Allowlist pattern for paths, hex only for commits, no shell | `tests/live_mcp_probe.py` |
-| Model claims PROVEN | Labels come only from `aie/judge.py`; a claim without the experiment is lowered | `test_flow.py: test_claim_of_proven_without_the_experiment_is_lowered` |
+| Model claims PROVEN | With a lab, labels come only from `aie/judge.py` and a claim without the experiment is lowered. The baseline without a lab keeps its own label, shown as self-declared | `test_flow.py: test_claim_of_proven_without_the_experiment_is_lowered` |
 | Attacker code escapes or phones home | Internal network, uid 10001, read-only root, no capabilities, memory, CPU, process and time limits | `tests/test_sandbox.py` runs probes from inside |
 | Attacker code fakes its own result | Each check is a child process; only the parent reports, a crash is not a pass | `test_sandbox.py: cannot forge a pass` |
 | Attacker sees the fix | Its only tool is `read_contract`; its checks are stored before a fix exists | `test_flow.py: test_attacker_never_sees_the_fix...` |
@@ -29,4 +29,6 @@ escape from Docker.
 - Telemetry and code excerpts are sent to the model provider. On Google's free tier they may be used to improve
   products. Only synthetic shop data is ever sent.
 - The approval token is a shared secret typed into a page on 127.0.0.1. There are no user accounts.
+- The api container can reach the internet through its port network. It holds the approval token and the database login.
+- The fix check is noisy on this laptop (EVALUATION.md), so a good fix can be refused.
 - ClickHouse refuses `file()` by path rather than by grant.

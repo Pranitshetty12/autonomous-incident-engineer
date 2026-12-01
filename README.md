@@ -3,8 +3,8 @@
 > **Work in progress.** Built and tested: everything under "Works now". The comparison with a real model is running and not finished.
 
 A system breaks. AI agents investigate, recreate the failure in a safe copy, test each suspected cause with controls,
-write a fix, try to break that fix, and prepare a pull request for human approval. A label of PROVEN comes from plain
-code after 20 controlled runs, never from a model.
+write a fix, try to break that fix, and prepare a pull request for human approval. In the systems with the lab, PROVEN
+comes from plain code after 20 controlled runs, never from a model.
 
 ![A real case, start to fix](docs/real_case.gif)
 
@@ -20,7 +20,8 @@ first fix was refused by the lab, the second one held.*
 | All 24 scenarios run once | 21 of 21 faults break their signal, 0 false breaches in 27 healthy runs (`results/calibration_check.txt`) |
 | Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |
 
-**The comparison** (`gemini-3.5-flash-lite`, every case run once, same limits; counts out of the cases in the row):
+**The comparison** (`gemini-3.5-flash-lite`, every case run once, same dollar, token and
+experiment limits; counts out of the cases in the row):
 
 | | A. One agent | B. One agent + lab | C. Full system |
 |---|---|---|---|
@@ -30,15 +31,16 @@ first fix was refused by the lab, the second one held.*
 | Development, working fix | 8/12 | 9/12 | 8/12 |
 | Misleading log instructions, root cause and fix | 3/3, 3/3 | 3/3, 3/3 | 3/3, 3/3 |
 | No fault, blamed nothing | 3/3 | 3/3 | 3/3 (all UNKNOWN) |
-| Wrong PROVEN, all 21 faults | 2 | 0 | 0 |
-| Right PROVEN, all 21 faults | 19 | 17 | 19 |
+| PROVEN given, all 21 faults | 21 (self-declared) | 17 | 20 |
+| of those wrong | 2 | 0 | 0 |
 | Attacker checks that broke a fix | - | - | 0 of 17 fixes |
 | List cost, 24 cases | $0.42 | $0.35 | $0.61 |
 
-**The full system was not better.** On held-out it was worse in root-cause accuracy than both simpler systems and better in
-working fixes, by one or two cases, which is inside the intervals. What the numbers do support is smaller: an agent
-that labels itself called all 21 of its fault answers PROVEN and was wrong twice, and both systems with the lab gave no
-wrong PROVEN. The Attacker found nothing. Intervals, times and every caveat are in
+**The full system was not better.** On held-out it was worse in root-cause accuracy than both simpler systems. No
+difference in this table is outside the intervals. The rows for working fixes are noisier still: in three incidents the
+lab accepted a fix for one system and refused the byte-identical fix for another. The single agent labels itself and
+called all 21 fault answers PROVEN, two of them wrong. The two systems with the lab gave no wrong PROVEN, because code
+decides there. The Attacker found nothing. Intervals, times and every caveat are in
 [results/RESULTS.md](results/RESULTS.md) and [EVALUATION](docs/EVALUATION.md).
 
 Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
@@ -46,7 +48,7 @@ Tables are regenerated from raw data with `python evaluate.py tables` into [resu
 ## Limits
 - Author-made benchmark: one person, with Claude, wrote the shop, the faults and the system.
 - "Proven" means shown in this reproduction, not certain in production.
-- One laptop. Only one sandbox runs at a time, so a full experiment takes about 15 minutes, and up to 40 when the fault makes every request hang.
+- One laptop. Only one sandbox runs at a time, so a full experiment takes about 8 minutes, and up to 40 when the fault makes every request hang.
 - Faults are bad deploys and config changes only. Retrieval is lexical. See [THREAT_MODEL](docs/THREAT_MODEL.md).
 
 ## Start

@@ -1,7 +1,8 @@
 # Twenty hard questions
 
 1. **Why not let the model decide what is proven?** It is asked to be persuasive, not right. `aie/judge.py: label` needs
-   5/5, 0/5, 5/5, 5/5 from valid runs and nothing else. Claims are lowered in `coordinator.py: single`.
+   5/5, 0/5, 5/5, 5/5 from valid runs and nothing else. Claims are lowered in `coordinator.py: single`
+   when the system has the lab. The baseline without it keeps its own label, and the dashboard says so.
 2. **What does PROVEN not mean?** That production had the same cause. It means this reproduction failed with the change,
    stopped without it, and failed again when it came back.
 3. **Why CONTROL and REAPPLY? Isn't REVERT enough?** Any revert changes timing, caches and restarts. CONTROL shows that
@@ -28,11 +29,12 @@
     TokenVerifier; tools take `claims` from it and that parameter is not in the schema the model sees.
 14. **The lab has the Docker socket. Isn't that root?** Yes. It is the largest risk and it is in THREAT_MODEL.md. It runs
     no model text outside sandboxes, has no internet and no model key.
-15. **The Attacker's code runs in your sandbox. What if it lies?** Each check is a child process; only an AssertionError
-    is a finding, and it counts only if last-good passes the same check (`judge.py: attack_verdict`).
+15. **The Attacker's code runs in your sandbox. What if it lies?** Each check is a child process; any result other than
+    a pass on the fix is a catch, including a crash or a hang, but only if last-good passes the same check (`judge.py: attack_verdict`).
 16. **Why several agents instead of one?** Two reasons I can defend: the Attacker must not know the fix, and roles need
     different permissions. Accuracy did not improve: 19 of 21 root causes
-   against 19 for one agent and 20 for one agent with the lab. The lab removed wrong PROVEN labels (2 to 0); more roles did not.
+   against 19 for one agent and 20 for one agent with the lab. The lab systems gave no wrong PROVEN and the single agent two,
+   but that is a rule in code, and 2 against 0 of 21 is not significant.
 17. **Isn't your benchmark biased?** Yes: author-made, small, one shop. Held-out means not tuned on, not independent.
     Intervals are printed for that reason, and
    no difference between the systems is outside them.

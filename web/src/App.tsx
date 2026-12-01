@@ -60,7 +60,7 @@ export default function App() {
             className="grid w-full grid-cols-[1fr_auto] items-center gap-4 py-2.5 text-left hover:bg-panel sm:grid-cols-[7rem_7rem_1fr_auto]">
             <span className="font-medium">Case {c.id}</span><span className="hidden sm:block">{c.incident_id}</span>
             <span className="hidden text-quiet sm:block">{MODES.find(m => m[0] === c.mode)?.[1] ?? c.mode}</span>
-            <span className="text-quiet">{c.label ? c.label[0] + c.label.slice(1).toLowerCase() : c.note ?? c.status}</span></button></li>)}
+            <span className="text-quiet">{c.label ? c.label[0] + c.label.slice(1).toLowerCase() + (c.mode === 'agent' ? ', self-declared' : '') : c.note ?? c.status}</span></button></li>)}
         </ul></section>}
       <section className="mt-9"><h2 className="text-base">All incidents</h2>
         <ul className="mt-2 divide-y divide-rule border-y border-rule">

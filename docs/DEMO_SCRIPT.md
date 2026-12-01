@@ -9,10 +9,11 @@ running; the plates fill slowly.
   out wrong." Open Evidence and click through to the SQL it ran.
 - **0:45** Plates. "Every well is a full copy of the shop replaying the same traffic. Violet means the failure is there.
   Broken, suspect reversed, an unrelated change reversed, suspect restored, five times each in random order. The label
-  comes from 60 lines of plain code, not from the model."
-- **1:10** Point at the rejected theory. "This suspect looked just as likely in the logs. Reversing it changed nothing."
-- **1:25** Fix and attacker. "The Attacker wrote these checks before the fix existed and cannot read the code. One was
-  unfair: it fails on the good version too, so it was thrown away."
+  comes from a small file of plain code, not from the model."
+- **1:10** Open a finished case of the single agent with the lab on inc-f35e, prepared beforehand. "These suspects looked
+  likely. Reversing them changed nothing." The full system usually tests one suspect, so its own case has no such plate.
+- **1:25** Fix and attacker. "The Attacker wrote these checks before the fix existed and cannot read the code. If one
+  is marked discarded: it fails on the good version too, so it was thrown away."
 - **1:40** Approve. "A person decides. It makes a local branch and PR text. Nothing can deploy."
 - **1:50** Results table. Say the measured numbers, including where the full system did not win, and that the
   benchmark is author-made.

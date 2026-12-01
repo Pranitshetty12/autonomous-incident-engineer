@@ -36,6 +36,7 @@ export default function CaseView({ data, refresh }: { data: Case; refresh: () =>
       model. The experiments are real. The theories and the fix are not an AI result.</p>}
     <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl">{incident.id}</h1>
       <Label value={inv.outcome?.label ?? 'UNTESTED'} />
+      {inv.mode === 'agent' && inv.outcome?.label && <span className="text-sm text-quiet">declared by the model, not tested</span>}
       <span className="text-sm text-quiet" aria-live="polite">{inv.status === 'running' ? 'Investigating' : inv.note ?? ''}</span></div>
     <p className="mt-1 text-quiet">{symptom[0].toUpperCase() + symptom.slice(1)}, limit {show(incident.signal, incident.signal!.threshold)}</p>
     <dl className="mt-6 grid grid-cols-2 gap-6 border-y border-rule py-5 sm:grid-cols-5">
