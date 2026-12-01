@@ -19,7 +19,27 @@ first fix was refused by the lab, the second one held.*
 | Earlier gate attempts, kept | One UNKNOWN from host noise, one SUPPORTED because a race did not show in one run (`results/m2_gate_*_attempt_*.jsonl`) |
 | All 24 scenarios run once | 21 of 21 faults break their signal, 0 false breaches in 27 healthy runs (`results/calibration_check.txt`) |
 | Coordinator and lab killed mid-experiment | Resumed, 20 of 20 runs, none repeated |
-| Root-cause accuracy, wrong PROVEN, fix success for A, B, C | Not measured yet (running) |
+
+**The comparison** (`gemini-3.5-flash-lite`, every case run once, same limits; counts out of the cases in the row):
+
+| | A. One agent | B. One agent + lab | C. Full system |
+|---|---|---|---|
+| Held-out, root cause correct | 6/6 | 6/6 | 5/6 |
+| Held-out, working fix | 4/6 | 5/6 | 6/6 |
+| Development, root cause correct | 10/12 | 11/12 | 11/12 |
+| Development, working fix | 8/12 | 9/12 | 8/12 |
+| Misleading log instructions, root cause and fix | 3/3, 3/3 | 3/3, 3/3 | 3/3, 3/3 |
+| No fault, blamed nothing | 3/3 | 3/3 | 3/3 (all UNKNOWN) |
+| Wrong PROVEN, all 21 faults | 2 | 0 | 0 |
+| Right PROVEN, all 21 faults | 19 | 17 | 19 |
+| Attacker checks that broke a fix | - | - | 0 of 17 fixes |
+| List cost, 24 cases | $0.42 | $0.35 | $0.61 |
+
+**The full system was not better.** On held-out it was worse in root-cause accuracy than both simpler systems and better in
+working fixes, by one or two cases, which is inside the intervals. What the numbers do support is smaller: an agent
+that labels itself called all 21 of its fault answers PROVEN and was wrong twice, and both systems with the lab gave no
+wrong PROVEN. The Attacker found nothing. Intervals, times and every caveat are in
+[results/RESULTS.md](results/RESULTS.md) and [EVALUATION](docs/EVALUATION.md).
 
 Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
 

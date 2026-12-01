@@ -33,6 +33,33 @@ no attacker check was still failing. The same lab check scores the fixes of A an
 A "catch" is a check that fails on the fix and passes on last-good. A false alarm is blaming a commit in a no-fault
 case. Intervals are 95% Wilson.
 
+## What the results say
+Tables with intervals: [results/RESULTS.md](../results/RESULTS.md). With 12 and 6 cases they are wide, and no difference
+between the systems is outside them.
+
+- **Root cause.** Over the 21 faults A named 19 correctly, B 20, C 19. On held-out C was worse (5/6 against 6/6).
+- **Labels.** A called all 21 answers PROVEN and two were wrong. B and C gave no wrong PROVEN (17 and 19 given). This is
+  the clearest benefit of the lab, and it comes from plain code, not from having more agents.
+- **Fixes.** 15 of 21 for A, 17 for B, 17 for C. On held-out 4, 5 and 6 of 6. C has two fix rounds.
+- **The Attacker caught nothing** in 17 fixes, and 5 of its 77 checks were unfair and thrown away. Here it only cost money.
+- **Cost.** C used $0.61 at list price, A $0.42 and B $0.35.
+
+Where C went wrong:
+- inc-c02b (held-out): the Experimenter tested the true cause together with a harmless commit and then stopped. The lab
+  showed that only one of the two mattered (0/5 against 5/5) and the Judge refused PROVEN, but the report named both.
+- inc-09f3: the Fixer gave no valid answer in 14 turns, so the case counts as failed.
+
+Two results need care:
+- **No-fault for C is UNKNOWN in 3 of 3.** The scorer counts it as correct because nothing was blamed. It is
+  a refusal to answer, not a finding that nothing is wrong. A labelled one of its no-fault answers PROVEN.
+- **B on inc-b591 was lowered to SUPPORTED** because the race did not appear in one of five CONTROL runs. The named
+  commit was right. That is the rule working as written.
+
+**Times are weak evidence.** They include lab queueing and host noise. Investigations 34, 36, 74 and 94 span Docker
+freezes, a WSL hang and an unexpected reboot. The Docker engine changed during the evaluation. See DECISIONS.md.
+
+**Attacker ablation:** not measured yet. With no catches in 17 fixes it has little to show, and it was cut first.
+
 ## Run it
 ```
 python evaluate.py estimate                              # calls, tokens, time, list cost

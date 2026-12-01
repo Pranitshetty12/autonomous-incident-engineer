@@ -31,9 +31,11 @@
 15. **The Attacker's code runs in your sandbox. What if it lies?** Each check is a child process; only an AssertionError
     is a finding, and it counts only if last-good passes the same check (`judge.py: attack_verdict`).
 16. **Why several agents instead of one?** Two reasons I can defend: the Attacker must not know the fix, and roles need
-    different permissions. Whether accuracy improves is what A, B and C measure; the report says it if not.
+    different permissions. Accuracy did not improve: 19 of 21 root causes
+   against 19 for one agent and 20 for one agent with the lab. The lab removed wrong PROVEN labels (2 to 0); more roles did not.
 17. **Isn't your benchmark biased?** Yes: author-made, small, one shop. Held-out means not tuned on, not independent.
-    Intervals are printed for that reason.
+    Intervals are printed for that reason, and
+   no difference between the systems is outside them.
 18. **Why ClickHouse for this little data?** It fits spans and gives row policies and hard query limits. At this size
     Postgres would do; it costs about 320 MB here.
 19. **Your retrieval is not semantic.** Right: feature hashing plus full-text, fused by rank (`rag.py`). The corpus is

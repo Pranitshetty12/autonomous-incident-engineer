@@ -60,3 +60,11 @@ than Docker's logging alone.
 **2026-12-01, daily quota and held-out.** Gemini's free daily quota ran out early on 2026-12-01 and six cases paused.
 They resume; they are not rerun. The development set was scored first and nothing was tuned from it. The held-out set
 was then queued once (18 cases) with the code unchanged since the evaluation began, apart from documentation and results.
+
+**2026-12-01, unexpected reboot.** Windows restarted without a clean shutdown at 17:02 IST, cause unknown (Windows event
+41). The stack came back by itself and no result was lost. Investigation 94 (inc-97d2, agent_lab) was in the middle of
+an experiment: 8 of its 20 runs were stored before and 12 after. Its working time must not be used for speed
+comparisons.
+
+**2026-12-01, lab ablation.** After all 72 cases had ended and been exported, C without the lab was queued on the
+development set only, with the same images. The Attacker ablation was cut, as the plan allows.
