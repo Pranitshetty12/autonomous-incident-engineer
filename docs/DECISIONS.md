@@ -75,3 +75,7 @@ in the denominator (5 of 65 unfair, not 5 of 77). The tables now also list ident
 api image used to contain `results/raw` with the true causes. No agent could reach it, but it contradicted the
 documents, so only the totals are copied now. The noisy fix check was left as it is, because changing it after seeing
 the results would be tuning.
+
+**2026-12-02, second unexpected reboot.** Windows restarted without a clean shutdown at 03:02 IST (event 41). Docker
+Desktop did not start by itself and was started at 09:57. No case was running: the seven remaining ablation cases were
+paused for the daily quota. Nothing was lost.
