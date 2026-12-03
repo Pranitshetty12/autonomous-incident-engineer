@@ -44,17 +44,17 @@
     "cost_usd": 0.2992
    },
    "full_no_lab": {
-    "n": 2,
+    "n": 12,
     "expected": 12,
-    "correct": 1,
+    "correct": 11,
     "wrong_proven": 0,
     "unknown": 0,
-    "fixed": 1,
+    "fixed": 10,
     "false_alarm": 0,
     "unfinished": 0,
-    "median_minutes": 7.1,
-    "tokens": 216441,
-    "cost_usd": 0.0875
+    "median_minutes": 6.6,
+    "tokens": 912681,
+    "cost_usd": 0.351
    }
   },
   "heldout": {
@@ -220,7 +220,8 @@
    "incident": "inc-a8e0",
    "tree": "380e3b9b",
    "accepted": [
-    "agent_lab"
+    "agent_lab",
+    "full_no_lab"
    ],
    "refused": [
     "agent",

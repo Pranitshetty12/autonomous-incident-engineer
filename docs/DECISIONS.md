@@ -67,7 +67,9 @@ an experiment: 8 of its 20 runs were stored before and 12 after. Its working tim
 comparisons.
 
 **2026-12-01, lab ablation.** After all 72 cases had ended and been exported, C without the lab was queued on the
-development set only, with the same images. The Attacker ablation was cut, as the plan allows.
+development set only, with the same images. The Attacker ablation was cut, as the plan allows. All 12 cases finished
+on 2026-12-02 at 19:30 IST, after pauses for the daily quota and for model errors. Its export used the scoring code
+from the second review, mounted into the unchanged lab image.
 
 **2026-12-01, second review.** A read-only reviewer reported 15 findings after the results were in. No score was
 changed or rerun. One printed number was corrected: attacker checks that were written but never ran are no longer

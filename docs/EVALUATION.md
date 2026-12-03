@@ -74,7 +74,17 @@ freezes, a WSL hang and an unexpected reboot. See DECISIONS.md.
 **Order is confounded.** On development and no-fault cases A and C ran first on Docker engine 29.1.2. Most of B ran
 later on 29.10.1. Differences between B and the others can come from that too.
 
-**Attacker ablation:** not measured yet. With no catches in 17 fixes it has little to show, and it was cut first.
+## Ablation without the lab
+Run on the 12 development faults after everything else, with the same images. Root cause 11/12, the same as C.
+Working fix 10/12 against 8/12, median 7 minutes against 31, list cost $0.35 against $0.30. Removing the experiments
+did not lower accuracy. Its one miss, inc-3f9a, named the true commit together with a harmless one, the same
+kind of error C made on held-out inc-c02b. With this model, on these faults, the investigation already finds the
+commit; the lab turns SUPPORTED into PROVEN and costs time. It ran later than C and on Docker engine 29.10.1, where
+all of C's development cases ran on 29.1.2, so the noisy fix check and host load can differ. C's median time also
+includes two cases that span a Docker freeze. The ablation's PROVEN and UNKNOWN columns mean nothing, since its
+label is fixed.
+
+**Attacker ablation:** not measured. With no catches in 17 fixes it has little to show, and it was cut first.
 
 ## Audit it
 `results/evidence/` has every lab job and every single run behind the scored cases: condition, repetition, measured value,

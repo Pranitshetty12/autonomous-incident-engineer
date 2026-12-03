@@ -1,6 +1,6 @@
 # Autonomous Incident Engineer
 
-> **Work in progress.** Built and tested: everything under "Works now". The comparison with a real model is running and not finished.
+> **v1.0.** Every planned result is measured. One planned ablation, without the Attacker, was cut.
 
 A system breaks. AI agents investigate, recreate the failure in a safe copy, test each suspected cause with controls,
 write a fix, try to break that fix, and prepare a pull request for human approval. In the systems with the lab, PROVEN
@@ -43,6 +43,20 @@ called all 21 fault answers PROVEN, two of them wrong. The two systems with the 
 decides there. The Attacker found nothing. Intervals, times and every caveat are in
 [results/RESULTS.md](results/RESULTS.md) and [EVALUATION](docs/EVALUATION.md).
 
+**Without the lab** (development set only, run after the others):
+
+| Development, 12 faults | C. Full system | C without the lab |
+|---|---|---|
+| Root cause correct | 11/12 | 11/12 |
+| Working fix | 8/12 | 10/12 |
+| Median minutes | 31 | 7 |
+| List cost | $0.30 | $0.35 |
+
+Removing the experiments did not lower accuracy. The system without them was about four times faster and fixed as many
+or more. What the lab adds here is the PROVEN label backed by 20 controlled runs, not more right answers. Without it,
+every answer is SUPPORTED. The ablation ran later than C and on a newer Docker engine, so the noisy fix check and host
+load can differ.
+
 Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
 
 ## Limits
@@ -73,9 +87,11 @@ command again. Capture an incident, then press Investigate.
 - Dashboard, dark and light, phone to desktop
 - Evaluation harness that refuses scripted results and marks incomplete sets
 
-## Planned
-- Finish the evaluation with a real model and publish the tables
-- v1.0 tag
+## Not done
+- The ablation without the Attacker. It caught nothing in 17 fixes, so it was cut first, as the plan allows.
+- The scripted kill-and-resume test was not repeated after the sandbox was made smaller. Real cases did resume after
+  Docker was killed, WSL hung and Windows rebooted.
+- An independent benchmark, real production incidents, or a second model.
 
 ## Docs
 [Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),

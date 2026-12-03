@@ -13,7 +13,7 @@ Model: gemini-3.5-flash-lite
 | A. One agent | 12 | 10/12 (55%-95%) | 2/12 (5%-45%) | 0/12 (0%-24%) | 8/12 (39%-86%) | - | 6 | 638,134 | $0.212 |
 | B. One agent + lab | 12 | 11/12 (65%-99%) | 0/12 (0%-24%) | 1/12 (1%-35%) | 9/12 (47%-91%) | - | 19 | 403,999 | $0.148 |
 | C. Full system | 12, 1 unfinished | 11/12 (65%-99%) | 0/12 (0%-24%) | 0/12 (0%-24%) | 8/12 (39%-86%) | 0/8 fixes, unfair checks 2/32 | 31 | 766,592 | $0.299 |
-| C without lab | 2 of 12 (incomplete) | 1/2 (9%-91%) | 0/2 (0%-66%) | 0/2 (0%-66%) | 1/2 (9%-91%) | 0/1 fixes, unfair checks 1/4 | 7 | 216,441 | $0.088 |
+| C without lab | 12 | 11/12 (65%-99%) | 0/12 (0%-24%) | 0/12 (0%-24%) | 10/12 (55%-95%) | 0/10 fixes, unfair checks 5/40 | 7 | 912,681 | $0.351 |
 
 ### Held-out faults
 
@@ -54,7 +54,7 @@ The final fixes below are byte-identical, yet the lab accepted one and refused t
 | Incident | Tree | Accepted for | Refused for |
 |---|---|---|---|
 | inc-2ea6 | 204295a5 | B. One agent + lab, C. Full system | A. One agent |
-| inc-a8e0 | 380e3b9b | B. One agent + lab | A. One agent, C. Full system |
+| inc-a8e0 | 380e3b9b | B. One agent + lab, C without lab | A. One agent, C. Full system |
 | inc-c02b | 1941a21b | A. One agent | B. One agent + lab |
 
 ## Is the full system better?

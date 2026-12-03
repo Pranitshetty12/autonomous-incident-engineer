@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-02, 10:00.
+Last updated 2026-12-03, 13:50.
 
 ## Done and tested
 - M1 shop, seeded traffic, telemetry.
@@ -19,12 +19,10 @@ Last updated 2026-12-02, 10:00.
 - All 72 cases ended (71 done, 1 failed) and are scored in `results/RESULTS.md`. The held-out set was run once.
 - Second read-only review: 15 findings, fixed or documented (DECISIONS.md).
 
-## Running
-- Lab ablation, 12 development cases: 5 done, 7 waiting for the daily model quota. Until it finishes its row is marked incomplete.
+- Lab ablation: 12 of 12 development cases. Root cause 11/12 as with the lab, and faster.
 
 ## Not done
 - The Attacker ablation was cut.
 - The scripted kill-and-resume test was not repeated after the sandbox was made smaller. Four real cases did resume after
   Docker was force-killed, WSL hung or Windows rebooted (investigations 34, 36, 74 and 94).
 - The exact command `python start.py` is not run in CI, which builds and starts the stack separately.
-- v1.0.

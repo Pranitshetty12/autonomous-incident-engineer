@@ -35,6 +35,8 @@
     different permissions. Accuracy did not improve: 19 of 21 root causes
    against 19 for one agent and 20 for one agent with the lab. The lab systems gave no wrong PROVEN and the single agent two,
    but that is a rule in code, and 2 against 0 of 21 is not significant.
+   Without the lab the full system was as accurate (11 of 12) and about four times faster, so the lab buys a
+   stronger label, not more right answers.
 17. **Isn't your benchmark biased?** Yes: author-made, small, one shop. Held-out means not tuned on, not independent.
     Intervals are printed for that reason, and
    no difference between the systems is outside them.
