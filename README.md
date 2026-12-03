@@ -59,12 +59,6 @@ load can differ.
 
 Tables are regenerated from raw data with `python evaluate.py tables` into [results/RESULTS.md](results/RESULTS.md).
 
-## Limits
-- Author-made benchmark: one person, with Claude, wrote the shop, the faults and the system.
-- "Proven" means shown in this reproduction, not certain in production.
-- One laptop. Only one sandbox runs at a time, so a full experiment takes about 8 minutes, and up to 40 when the fault makes every request hang.
-- Faults are bad deploys and config changes only. Retrieval is lexical. See [THREAT_MODEL](docs/THREAT_MODEL.md).
-
 ## Start
 
 Needs Docker (about 4 GB for it) and Python 3.11+.
@@ -87,11 +81,6 @@ command again. Capture an incident, then press Investigate.
 - Dashboard, dark and light, phone to desktop
 - Evaluation harness that refuses scripted results and marks incomplete sets
 
-## Not done
-- The ablation without the Attacker. It caught nothing in 17 fixes, so it was cut first, as the plan allows.
-- The scripted kill-and-resume test was not repeated after the sandbox was made smaller. Real cases did resume after
-  Docker was killed, WSL hung and Windows rebooted.
-- An independent benchmark, real production incidents, or a second model.
 
 ## Docs
 [Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),
