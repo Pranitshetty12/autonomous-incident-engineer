@@ -96,7 +96,7 @@ command again. Capture an incident, then press Investigate.
 ## Docs
 [Architecture](docs/ARCHITECTURE.md), [Threat model](docs/THREAT_MODEL.md), [Evaluation](docs/EVALUATION.md),
 [Decisions](docs/DECISIONS.md), [Demo script](docs/DEMO_SCRIPT.md), [Interview questions](docs/INTERVIEW.md),
-[Progress](docs/PROGRESS.md), [Original requirements](docs/REQUIREMENTS.md)
+[Progress](docs/PROGRESS.md), [Final report](docs/REPORT.md), [Original requirements](docs/REQUIREMENTS.md)
 
 ## Tests
 ```
